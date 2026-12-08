@@ -1,0 +1,2064 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>CINEFLIX - Filmes, Séries e Originais</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Bebas Neue -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome 6 via CDNJS (confiável no GitHub Pages) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <!-- HLS.js via jsDelivr para streams .m3u8 diretamente no player interno -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Bebas Neue', 'sans-serif'],
+                    },
+                    colors: {
+                        netflix: {
+                            black: '#141414',
+                            dark: '#0b0b0b',
+                            card: '#1f1f1f',
+                            red: '#E50914',
+                            redHover: '#f40612',
+                            gray: '#808080',
+                            lightGray: '#e5e5e5'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #141414;
+            color: #ffffff;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .hero-gradient-bottom {
+            background: linear-gradient(to top, #141414 5%, rgba(20, 20, 20, 0.85) 28%, rgba(20, 20, 20, 0) 100%);
+        }
+        .hero-gradient-left {
+            background: linear-gradient(to right, rgba(20, 20, 20, 0.95) 0%, rgba(20, 20, 20, 0.65) 45%, rgba(20, 20, 20, 0) 100%);
+        }
+
+        .movie-card {
+            transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94), box-shadow 0.3s ease;
+        }
+        @media (min-width: 768px) {
+            .movie-card:hover {
+                transform: scale(1.07);
+                z-index: 20;
+                box-shadow: 0 14px 28px rgba(0, 0, 0, 0.8);
+            }
+        }
+
+        @keyframes fadeInScale {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .modal-animate {
+            animation: fadeInScale 0.25s ease-out forwards;
+        }
+
+        @keyframes shakeError {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shakeError 0.35s ease-in-out;
+        }
+
+        video::-webkit-media-controls-panel {
+            background-image: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #141414;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #E50914;
+        }
+    </style>
+</head>
+<body class="bg-netflix-black text-white antialiased selection:bg-netflix-red selection:text-white">
+
+    <!-- ==================== CABEÇALHO FIXO ==================== -->
+    <header id="navbar" class="fixed top-0 left-0 right-0 z-40 transition-colors duration-300 bg-gradient-to-b from-black/95 via-black/70 to-transparent px-4 sm:px-8 lg:px-12 py-3.5">
+        <div class="max-w-[1800px] mx-auto flex items-center justify-between gap-3">
+            
+            <!-- Esquerda: Logo + Navegação por Categorias -->
+            <div class="flex items-center gap-5 lg:gap-8 min-w-0">
+                <a href="#inicio" onclick="resetFilter(); return false;" class="flex items-center gap-1.5 group focus:outline-none shrink-0">
+                    <span class="font-display text-3xl sm:text-4xl tracking-wider text-netflix-red group-hover:text-netflix-redHover transition-colors drop-shadow">
+                        CINEFLIX
+                    </span>
+                </a>
+
+                <!-- Menu Desktop -->
+                <nav class="hidden xl:flex items-center gap-5 text-sm font-medium">
+                    <button onclick="setFilter('all')" id="nav-all" class="nav-link text-white font-semibold transition-colors hover:text-gray-300">Todos</button>
+                    <button onclick="setFilter('movies')" id="nav-movies" class="nav-link text-gray-300 transition-colors hover:text-white">Filmes</button>
+                    <button onclick="setFilter('series')" id="nav-series" class="nav-link text-gray-300 transition-colors hover:text-white">Séries</button>
+                    <button onclick="setFilter('Ação')" id="nav-Ação" class="nav-link text-gray-300 transition-colors hover:text-white">Ação</button>
+                    <button onclick="setFilter('Ficção Científica')" id="nav-Ficção Científica" class="nav-link text-gray-300 transition-colors hover:text-white">Ficção Científica</button>
+                    <button onclick="setFilter('Animação')" id="nav-Animação" class="nav-link text-gray-300 transition-colors hover:text-white">Animação</button>
+                    <button onclick="setFilter('Terror')" id="nav-Terror" class="nav-link text-gray-300 transition-colors hover:text-white">Terror</button>
+                    <button onclick="setFilter('Comédia')" id="nav-Comédia" class="nav-link text-gray-300 transition-colors hover:text-white">Comédia</button>
+                    <button onclick="setFilter('mylist')" id="nav-mylist" class="nav-link text-gray-300 transition-colors hover:text-white flex items-center gap-1.5">
+                        Minha Lista
+                        <span id="mylist-badge" class="hidden bg-netflix-red text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Direita: Busca, Admin e Perfil -->
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                <div id="search-container" class="relative flex items-center bg-black/70 border border-white/25 rounded-full px-3 py-1.5 transition-all duration-300 w-36 sm:w-56 focus-within:w-48 sm:focus-within:w-72 focus-within:border-white">
+                    <i class="fa-solid fa-magnifying-glass text-xs text-gray-300 shrink-0"></i>
+                    <input 
+                        type="text" 
+                        id="search-input" 
+                        placeholder="Título, gênero, sinopse..." 
+                        class="bg-transparent border-none text-xs sm:text-sm text-white placeholder-gray-400 focus:outline-none w-full pl-2 pr-5"
+                        oninput="handleSearch(this.value)"
+                    >
+                    <button id="clear-search" onclick="clearSearch()" class="hidden absolute right-2.5 text-gray-400 hover:text-white" aria-label="Limpar busca">
+                        <i class="fa-solid fa-xmark text-xs"></i>
+                    </button>
+                </div>
+
+                <!-- Botão Painel Admin Protegido por Senha -->
+                <button 
+                    onclick="openAdminModal()" 
+                    title="Gerenciar Catálogo (Acesso Restrito)"
+                    class="flex items-center gap-1.5 bg-white/10 hover:bg-netflix-red text-white text-xs font-semibold px-3 py-2 rounded-lg border border-white/15 transition-all"
+                >
+                    <i class="fa-solid fa-gear text-xs"></i>
+                    <span class="hidden md:inline">Admin</span>
+                </button>
+
+                <!-- Avatar de Perfil -->
+                <button onclick="openAdminModal()" title="Perfil & Configurações" class="w-8 h-8 sm:w-9 sm:h-9 rounded-md bg-gradient-to-br from-netflix-red to-red-900 flex items-center justify-center font-bold text-xs sm:text-sm shadow-md ring-1 ring-white/20">
+                    CF
+                </button>
+            </div>
+        </div>
+
+        <!-- Barra de Categorias Rolável (Mobile, Tablet e Telas Médias) -->
+        <nav id="mobile-category-bar" class="flex xl:hidden items-center gap-2 overflow-x-auto no-scrollbar pt-2.5 pb-1 text-xs font-medium border-t border-white/10 mt-2.5">
+            <button onclick="setFilter('all')" data-cat="all" class="mobile-nav-link shrink-0 px-3 py-1.5 rounded-full bg-white text-black font-semibold">Todos</button>
+            <button onclick="setFilter('movies')" data-cat="movies" class="mobile-nav-link shrink-0 px-3 py-1.5 rounded-full bg-white/10 text-gray-200">Filmes</button>
+            <button onclick="setFilter('series')" data-cat="series" class="mobile-nav-link shrink-0 px-3 py-1.5 rounded-full bg-white/10 text-gray-200">Séries</button>
+            <button onclick="setFilter('Ação')" data-cat="Ação" class="mobile-nav-link shrink-0 px-3 py-1.5 rounded-full bg-white/10 text-gray-200">Ação</button>
+            <button onclick="setFilter('Ficção Científica')" data-cat="Ficção Científica" class="mobile-nav-link shrink-0 px-3 py-1.5 rounded-full bg-white/10 text-gray-200">Ficção Científica</button>
+            <button onclick="setFilter('Animação')" data-cat="Animação" class="mobile-nav-link shrink-0 px-3 py-1.5 rounded-full bg-white/10 text-gray-200">Animação</button>
+            <button onclick="setFilter('Terror')" data-cat="Terror" class="mobile-nav-link shrink-0 px-3 py-1.5 rounded-full bg-white/10 text-gray-200">Terror</button>
+            <button onclick="setFilter('Comédia')" data-cat="Comédia" class="mobile-nav-link shrink-0 px-3 py-1.5 rounded-full bg-white/10 text-gray-200">Comédia</button>
+            <button onclick="setFilter('mylist')" data-cat="mylist" class="mobile-nav-link shrink-0 px-3 py-1.5 rounded-full bg-white/10 text-gray-200">Minha Lista</button>
+        </nav>
+    </header>
+
+    <!-- ==================== BANNER PRINCIPAL (HERO) ==================== -->
+    <section id="hero-section" class="relative w-full h-[78vh] sm:h-[85vh] min-h-[520px] max-h-[880px] flex items-end pb-16 sm:pb-24 overflow-hidden">
+        <img 
+            id="hero-backdrop" 
+            src="" 
+            alt="Destaque Principal" 
+            class="absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-700"
+        >
+        <div class="absolute inset-0 hero-gradient-left"></div>
+        <div class="absolute inset-0 hero-gradient-bottom"></div>
+
+        <div class="relative z-10 max-w-[1800px] w-full mx-auto px-4 sm:px-8 lg:px-12">
+            <div class="max-w-2xl space-y-4">
+                <div class="flex items-center gap-2">
+                    <span class="bg-netflix-red text-white font-display tracking-widest text-xs sm:text-sm px-2.5 py-0.5 rounded">
+                        DESTAQUE CINEFLIX
+                    </span>
+                    <span id="hero-genre-tag" class="text-xs sm:text-sm font-medium text-gray-300 uppercase tracking-wider">
+                        Ficção Científica • Ação
+                    </span>
+                </div>
+
+                <h1 id="hero-title" class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight drop-shadow-lg">
+                    Carregando...
+                </h1>
+
+                <div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-semibold">
+                    <span id="hero-match" class="text-green-400 font-bold">99% relevante</span>
+                    <span id="hero-year" class="text-gray-200">2026</span>
+                    <span id="hero-age" class="px-1.5 py-0.5 border border-gray-400 rounded text-[11px] text-gray-200">14+</span>
+                    <span id="hero-duration" class="text-gray-300">2h 18min</span>
+                    <span class="px-1.5 py-0.5 bg-white/15 rounded text-[10px] tracking-wider uppercase">Full HD</span>
+                </div>
+
+                <p id="hero-synopsis" class="text-sm sm:text-base text-gray-200 line-clamp-3 leading-relaxed drop-shadow">
+                    ...
+                </p>
+
+                <div class="flex flex-wrap items-center gap-3 pt-2">
+                    <button 
+                        id="hero-play-btn"
+                        class="flex items-center justify-center gap-2.5 bg-white hover:bg-white/85 text-black font-bold px-6 sm:px-8 py-3 rounded-lg transition-all transform active:scale-95 shadow-lg text-sm sm:text-base"
+                    >
+                        <i class="fa-solid fa-play text-black"></i>
+                        Assistir
+                    </button>
+
+                    <button 
+                        id="hero-info-btn"
+                        class="flex items-center justify-center gap-2 bg-gray-500/50 hover:bg-gray-500/70 backdrop-blur-md text-white font-semibold px-5 sm:px-7 py-3 rounded-lg transition-all transform active:scale-95 text-sm sm:text-base"
+                    >
+                        <i class="fa-solid fa-circle-info"></i>
+                        Mais Informações
+                    </button>
+
+                    <button 
+                        id="hero-list-btn"
+                        class="flex items-center justify-center gap-2 bg-black/50 hover:bg-white/15 border border-white/30 text-white font-medium px-4 py-3 rounded-lg transition-all text-sm sm:text-base"
+                        title="Adicionar à Minha Lista"
+                    >
+                        <i class="fa-solid fa-plus"></i>
+                        <span class="hidden sm:inline">Minha Lista</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== ÁREA PRINCIPAL DO CATÁLOGO ==================== -->
+    <main id="catalog-container" class="relative z-20 -mt-8 sm:-mt-14 pb-20 space-y-8 sm:space-y-10 max-w-[1800px] mx-auto">
+        <!-- Carrosséis, Continuar Assistindo e Resultados de Busca via JS -->
+    </main>
+
+    <!-- ==================== RODAPÉ ==================== -->
+    <footer class="border-t border-white/10 bg-netflix-dark text-gray-400 text-xs sm:text-sm py-12 px-4 sm:px-8 lg:px-12">
+        <div class="max-w-5xl mx-auto space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <span class="font-display text-2xl tracking-wider text-netflix-red">CINEFLIX</span>
+                <div class="flex items-center gap-4">
+                    <button onclick="openAdminModal()" class="text-gray-300 hover:text-white underline underline-offset-4">
+                        Gerenciar Catálogo (Admin)
+                    </button>
+                    <button onclick="openAdminModal()" class="text-emerald-400 hover:text-emerald-300 underline underline-offset-4">
+                        Exportar p/ GitHub Pages
+                    </button>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+                <a href="#todos" onclick="setFilter('all'); return false;" class="hover:underline">Todos os Títulos</a>
+                <a href="#filmes" onclick="setFilter('movies'); return false;" class="hover:underline">Filmes</a>
+                <a href="#series" onclick="setFilter('series'); return false;" class="hover:underline">Séries</a>
+                <a href="#minha-lista" onclick="setFilter('mylist'); return false;" class="hover:underline">Minha Lista</a>
+                <a href="#acao" onclick="setFilter('Ação'); return false;" class="hover:underline">Ação</a>
+                <a href="#ficcao" onclick="setFilter('Ficção Científica'); return false;" class="hover:underline">Ficção Científica</a>
+                <a href="#animacao" onclick="setFilter('Animação'); return false;" class="hover:underline">Animação</a>
+                <a href="#terror" onclick="setFilter('Terror'); return false;" class="hover:underline">Terror & Comédia</a>
+            </div>
+            <p class="text-xs text-gray-500">
+                © 2026 CINEFLIX Streaming. Projeto 100% estático otimizado para GitHub Pages com reprodução interna sem redirecionamentos.
+            </p>
+        </div>
+    </footer>
+
+    <!-- ==================== MODAL DE DETALHES DO FILME/SÉRIE ==================== -->
+    <div id="detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto">
+        <div class="relative w-full max-w-4xl bg-netflix-card rounded-2xl overflow-hidden shadow-2xl border border-white/10 modal-animate my-auto">
+            <button onclick="closeDetailModal()" class="absolute top-4 right-4 z-30 w-9 h-9 rounded-full bg-black/75 hover:bg-netflix-red text-white flex items-center justify-center transition-colors" aria-label="Fechar detalhes">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <div class="relative h-64 sm:h-96 w-full">
+                <img id="modal-backdrop" src="" alt="" class="w-full h-full object-cover">
+                <div class="absolute inset-0 bg-gradient-to-t from-netflix-card via-netflix-card/45 to-transparent"></div>
+                
+                <div class="absolute bottom-5 left-5 right-5 sm:left-8 sm:right-8 space-y-3">
+                    <span id="modal-badge" class="inline-block bg-netflix-red text-white text-[11px] font-bold px-2.5 py-0.5 rounded uppercase tracking-wider">
+                        Destaque
+                    </span>
+                    <h2 id="modal-title" class="text-2xl sm:text-4xl font-extrabold text-white drop-shadow">
+                        Título do Filme
+                    </h2>
+                    <div class="flex flex-wrap items-center gap-3 pt-1">
+                        <button id="modal-play-btn" class="flex items-center gap-2 bg-white hover:bg-gray-200 text-black font-bold px-6 py-2.5 rounded-lg transition-all text-sm">
+                            <i class="fa-solid fa-play text-black"></i>
+                            Assistir Agora
+                        </button>
+                        <button id="modal-list-btn" class="flex items-center gap-2 bg-white/15 hover:bg-white/25 text-white font-semibold px-4 py-2.5 rounded-lg border border-white/20 transition-all text-sm">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>Minha Lista</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-5 sm:p-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="md:col-span-2 space-y-4">
+                    <div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-semibold">
+                        <span id="modal-match" class="text-green-400">98% relevante</span>
+                        <span id="modal-year" class="text-gray-300">2026</span>
+                        <span id="modal-age" class="px-1.5 py-0.5 border border-gray-500 rounded text-xs">14+</span>
+                        <span id="modal-duration" class="text-gray-300">2h 10min</span>
+                        <span class="px-1.5 py-0.5 bg-white/10 rounded text-[11px]">HD</span>
+                    </div>
+                    <p id="modal-synopsis" class="text-gray-200 text-sm sm:text-base leading-relaxed">
+                        Sinopse completa aqui.
+                    </p>
+
+                    <!-- Seletor de Temporadas e Episódios no Modal (para Séries) -->
+                    <div id="modal-episodes-section" class="hidden pt-4 border-t border-white/10 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-sm font-bold uppercase tracking-wider text-white flex items-center gap-2">
+                                <i class="fa-solid fa-layer-group text-netflix-red"></i>
+                                Episódios
+                            </h3>
+                            <select id="modal-season-select" onchange="filterModalEpisodesBySeason(this.value)" class="bg-netflix-black border border-white/20 rounded-lg px-3 py-1.5 text-xs font-semibold text-white focus:border-netflix-red focus:outline-none">
+                                <option value="all">Todas as Temporadas</option>
+                            </select>
+                        </div>
+                        <div id="modal-episodes-list" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                            <!-- Gerado via JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-3 text-xs sm:text-sm border-t md:border-t-0 md:border-l border-white/10 pt-4 md:pt-0 md:pl-6">
+                    <div>
+                        <span class="text-gray-400">Gênero:</span>
+                        <span id="modal-genre" class="text-gray-200 ml-1">Ação, Aventura</span>
+                    </div>
+                    <div>
+                        <span class="text-gray-400">Categoria:</span>
+                        <span id="modal-category" class="text-gray-200 ml-1">Em Alta Hoje</span>
+                    </div>
+                    <div>
+                        <span class="text-gray-400">Elenco:</span>
+                        <span id="modal-cast" class="text-gray-200 ml-1">Elenco Estrelado</span>
+                    </div>
+                    <div>
+                        <span class="text-gray-400">Áudio:</span>
+                        <span class="text-gray-200 ml-1">Português / Original</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL PLAYER DE VÍDEO 100% INTERNO ==================== -->
+    <div id="player-modal" class="fixed inset-0 z-50 hidden flex-col bg-black select-none">
+        <!-- Barra Superior do Player Interno -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-6 py-3 bg-gradient-to-b from-black via-black/95 to-black/70 z-20 border-b border-white/10">
+            <div class="flex items-center gap-3 min-w-0">
+                <button onclick="closePlayerModal()" class="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/10 hover:bg-netflix-red text-white text-xs sm:text-sm font-semibold transition-colors shrink-0">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    <span>Voltar</span>
+                </button>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span class="inline-block w-2 h-2 rounded-full bg-netflix-red animate-pulse"></span>
+                        <p id="player-subtitle" class="text-[11px] text-gray-400 uppercase tracking-wider truncate">Player Interno Cineflix</p>
+                    </div>
+                    <h3 id="player-title" class="text-sm sm:text-lg font-bold text-white truncate">Título do Vídeo</h3>
+                </div>
+            </div>
+
+            <!-- Controles Extras do Player (-10s, +10s, Velocidade, Episódios, Tela Cheia) -->
+            <div class="flex items-center gap-1.5 sm:gap-2.5">
+                <!-- Controles Rápidos HTML5 (-10s / +10s / Velocidade) -->
+                <div id="player-native-controls" class="hidden items-center gap-1.5">
+                    <button onclick="skipVideo(-10)" title="Voltar 10 segundos" class="flex items-center gap-1 bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold px-2.5 py-2 rounded-lg transition-colors">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span class="hidden sm:inline">10s</span>
+                    </button>
+                    <button onclick="skipVideo(10)" title="Avançar 10 segundos" class="flex items-center gap-1 bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold px-2.5 py-2 rounded-lg transition-colors">
+                        <span class="hidden sm:inline">10s</span>
+                        <i class="fa-solid fa-rotate-right"></i>
+                    </button>
+                    <div class="flex items-center gap-1.5 bg-white/10 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs">
+                        <i class="fa-solid fa-gauge-high text-gray-300"></i>
+                        <select id="playback-speed" onchange="changePlaybackSpeed(this.value)" class="bg-transparent text-white font-semibold focus:outline-none cursor-pointer">
+                            <option value="0.75" class="bg-netflix-black">0.75x</option>
+                            <option value="1" selected class="bg-netflix-black">1.0x</option>
+                            <option value="1.25" class="bg-netflix-black">1.25x</option>
+                            <option value="1.5" class="bg-netflix-black">1.5x</option>
+                            <option value="2" class="bg-netflix-black">2.0x</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Botão Gaveta de Episódios (visível apenas em Séries) -->
+                <button id="player-episodes-toggle" onclick="togglePlayerEpisodesDrawer()" class="hidden items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold px-3 py-2 rounded-lg transition-colors">
+                    <i class="fa-solid fa-list-ol text-netflix-red"></i>
+                    <span>Episódios</span>
+                </button>
+
+                <!-- Botão Tela Cheia Nativa -->
+                <button onclick="toggleFullscreenPlayer()" class="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold px-3 py-2 rounded-lg transition-colors" title="Tela Cheia">
+                    <i class="fa-solid fa-expand"></i>
+                    <span class="hidden sm:inline">Tela Cheia</span>
+                </button>
+
+                <button onclick="closePlayerModal()" class="p-2 rounded-lg bg-white/10 hover:bg-netflix-red text-white transition-colors" title="Fechar Player">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Área Central do Vídeo + Gaveta Lateral de Episódios -->
+        <div class="relative flex-1 flex overflow-hidden bg-black">
+            <div id="player-wrapper" class="flex-1 flex items-center justify-center w-full h-full bg-black p-1 sm:p-4 relative">
+                <!-- Vídeo ou Iframe injetado dinamicamente -->
+            </div>
+
+            <!-- Gaveta Lateral de Episódios dentro do Player -->
+            <aside id="player-episodes-drawer" class="hidden w-full sm:w-80 md:w-96 bg-netflix-card/95 backdrop-blur-md border-l border-white/15 p-4 overflow-y-auto z-30 flex-col space-y-3">
+                <div class="flex items-center justify-between pb-2 border-b border-white/10">
+                    <h4 class="font-bold text-sm text-white flex items-center gap-2">
+                        <i class="fa-solid fa-layer-group text-netflix-red"></i>
+                        Temporadas & Episódios
+                    </h4>
+                    <button onclick="togglePlayerEpisodesDrawer()" class="p-1.5 rounded hover:bg-white/10 text-gray-400 hover:text-white">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <div id="player-episodes-list" class="space-y-2">
+                    <!-- Episódios injetados via JS -->
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL DE AUTENTICAÇÃO DO ADMINISTRADOR ==================== -->
+    <div id="admin-auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
+        <div id="admin-auth-card" class="relative w-full max-w-md bg-netflix-card rounded-2xl border border-white/15 shadow-2xl p-6 sm:p-8 modal-animate">
+            <button onclick="closeAdminAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-netflix-red text-white flex items-center justify-center transition-colors" title="Cancelar">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+
+            <div class="flex flex-col items-center text-center space-y-3 mb-6">
+                <div class="w-12 h-12 rounded-xl bg-netflix-red/20 border border-netflix-red/40 flex items-center justify-center text-netflix-red text-xl">
+                    <i class="fa-solid fa-lock"></i>
+                </div>
+                <div>
+                    <h2 class="text-xl font-bold text-white">Área Restrita — Administrador</h2>
+                    <p class="text-xs text-gray-400 mt-1">Digite a senha de acesso para gerenciar o catálogo do Cineflix.</p>
+                </div>
+            </div>
+
+            <form onsubmit="verifyAdminPassword(event)" class="space-y-4">
+                <div>
+                    <label for="admin-password-input" class="block text-xs font-medium text-gray-300 mb-1.5">Senha do Administrador</label>
+                    <div class="relative flex items-center">
+                        <input 
+                            type="password" 
+                            id="admin-password-input" 
+                            required
+                            autocomplete="current-password"
+                            placeholder="••••••••" 
+                            class="w-full bg-netflix-black border border-white/20 rounded-xl pl-4 pr-11 py-3 text-sm text-white placeholder-gray-500 focus:border-netflix-red focus:outline-none tracking-widest"
+                        >
+                        <button 
+                            type="button" 
+                            onclick="toggleAdminPasswordVisibility()" 
+                            class="absolute right-3 p-1 text-gray-400 hover:text-white transition-colors"
+                            title="Mostrar ou ocultar senha"
+                        >
+                            <i id="admin-eye-icon" class="fa-solid fa-eye text-sm"></i>
+                        </button>
+                    </div>
+                    <p id="admin-auth-error" class="hidden text-xs text-netflix-red font-semibold mt-2 flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle-exclamation shrink-0"></i>
+                        <span>Senha incorreta. Acesso negado.</span>
+                    </p>
+                </div>
+
+                <div class="flex gap-2.5 pt-1">
+                    <button type="submit" class="flex-1 bg-netflix-red hover:bg-netflix-redHover text-white font-bold py-2.5 rounded-xl text-sm transition-colors flex items-center justify-center gap-2 shadow-lg">
+                        <i class="fa-solid fa-unlock"></i>
+                        <span>Acessar Painel</span>
+                    </button>
+                    <button type="button" onclick="closeAdminAuthModal()" class="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-gray-200 font-medium rounded-xl text-sm transition-colors">
+                        Cancelar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL PAINEL ADMINISTRATIVO (GITHUB PAGES READY) ==================== -->
+    <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-6 overflow-y-auto">
+        <div class="relative w-full max-w-6xl bg-netflix-card rounded-2xl border border-white/15 shadow-2xl overflow-hidden modal-animate my-auto">
+            <!-- Header Admin -->
+            <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-4 bg-black/60 border-b border-white/10">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-lg bg-netflix-red flex items-center justify-center">
+                        <i class="fa-solid fa-film text-white"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white">Gerenciar Catálogo Cineflix</h2>
+                        <p class="text-[11px] text-gray-400">Sessão autenticada • Adicione, edite ou exporte o site pronto para o GitHub Pages</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="lockAdminSession()" class="flex items-center gap-1.5 bg-white/10 hover:bg-amber-600/80 text-gray-200 hover:text-white text-xs font-semibold px-3 py-2 rounded-lg border border-white/15 transition-colors" title="Encerrar sessão de administrador">
+                        <i class="fa-solid fa-lock"></i>
+                        <span>Sair / Bloquear Painel</span>
+                    </button>
+                    <button onclick="closeAdminModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-netflix-red text-white flex items-center justify-center transition-colors" title="Fechar janela">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Corpo do Painel Administrativo -->
+            <div class="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 max-h-[82vh] overflow-y-auto">
+                <!-- Formulário de Cadastro/Edição (5 colunas) -->
+                <form id="movie-form" onsubmit="saveMovieForm(event)" class="lg:col-span-5 space-y-3 bg-black/40 p-4 rounded-xl border border-white/10">
+                    <h3 id="form-heading" class="text-sm font-bold uppercase tracking-wider text-netflix-red flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle-plus"></i> Adicionar Novo Título
+                    </h3>
+                    <input type="hidden" id="edit-id" value="">
+
+                    <div>
+                        <label class="block text-xs text-gray-300 mb-1">Título do Filme ou Série *</label>
+                        <input type="text" id="form-title" required placeholder="Ex: Interestelar" class="w-full bg-netflix-black border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs text-gray-300 mb-1">Tipo *</label>
+                            <select id="form-type" class="w-full bg-netflix-black border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                                <option value="movie">Filme</option>
+                                <option value="series">Série</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-300 mb-1">Categoria Principal *</label>
+                            <select id="form-category" class="w-full bg-netflix-black border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                                <option value="Ação">Ação</option>
+                                <option value="Ficção Científica">Ficção Científica</option>
+                                <option value="Animação">Animação</option>
+                                <option value="Terror">Terror</option>
+                                <option value="Comédia">Comédia</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-xs text-gray-300 mb-1">Ano</label>
+                            <input type="number" id="form-year" value="2026" class="w-full bg-netflix-black border border-white/15 rounded-lg px-2.5 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-300 mb-1">Classificação</label>
+                            <select id="form-age" class="w-full bg-netflix-black border border-white/15 rounded-lg px-2 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                                <option value="L">L</option>
+                                <option value="10+">10+</option>
+                                <option value="12+">12+</option>
+                                <option value="14+" selected>14+</option>
+                                <option value="16+">16+</option>
+                                <option value="18+">18+</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-300 mb-1">Duração</label>
+                            <input type="text" id="form-duration" placeholder="2h 15min" class="w-full bg-netflix-black border border-white/15 rounded-lg px-2.5 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-gray-300 mb-1">Gêneros</label>
+                        <input type="text" id="form-genre" placeholder="Ação, Ficção Científica, Aventura" class="w-full bg-netflix-black border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs text-gray-300 mb-1">URL da Capa (Card) *</label>
+                            <input type="url" id="form-image" required placeholder="https://..." class="w-full bg-netflix-black border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-300 mb-1">URL do Banner (Hero/Modal)</label>
+                            <input type="url" id="form-banner" placeholder="Opcional (usa a capa se vazio)" class="w-full bg-netflix-black border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-xs text-gray-300 mb-1">Tipo de Vídeo</label>
+                            <select id="form-video-type" class="w-full bg-netflix-black border border-white/15 rounded-lg px-2.5 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                                <option value="auto">Automático</option>
+                                <option value="mp4">MP4 / WebM</option>
+                                <option value="hls">HLS (.m3u8)</option>
+                                <option value="drive">Google Drive</option>
+                                <option value="youtube">YouTube</option>
+                                <option value="embed">Embed / Iframe</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs text-gray-300 mb-1">Link do Vídeo (Reprodução Interna) *</label>
+                            <input type="url" id="form-video" required placeholder="https://.../filme.mp4 ou Drive / YouTube" class="w-full bg-netflix-black border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Lista de Episódios (para Séries) -->
+                    <div id="form-episodes-box" class="space-y-2 bg-white/5 p-3 rounded-lg border border-white/10">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-semibold text-gray-200">Episódios da Série (Opcional)</label>
+                            <button type="button" onclick="addEpisodeInputRow()" class="text-[11px] bg-netflix-red hover:bg-netflix-redHover text-white px-2.5 py-1 rounded font-semibold">
+                                + Adicionar Episódio
+                            </button>
+                        </div>
+                        <div id="form-episodes-container" class="space-y-2">
+                            <!-- Linhas de episódios dinâmicas -->
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-gray-300 mb-1">Sinopse *</label>
+                        <textarea id="form-synopsis" rows="3" required placeholder="Descreva a história do filme ou série..." class="w-full bg-netflix-black border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:border-netflix-red focus:outline-none"></textarea>
+                    </div>
+
+                    <div class="flex items-center gap-2 pt-1">
+                        <input type="checkbox" id="form-featured" class="w-4 h-4 accent-netflix-red rounded">
+                        <label for="form-featured" class="text-xs text-gray-200">Definir como Destaque Principal (Banner Topo)</label>
+                    </div>
+
+                    <div class="flex gap-2 pt-2">
+                        <button type="submit" class="flex-1 bg-netflix-red hover:bg-netflix-redHover text-white font-bold py-2.5 rounded-lg text-sm transition-colors">
+                            Salvar Título
+                        </button>
+                        <button type="button" onclick="resetAdminForm()" class="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-lg text-sm">
+                            Limpar
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Lista de Títulos & Guia Visual GitHub Pages (7 colunas) -->
+                <div class="lg:col-span-7 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-sm font-bold uppercase tracking-wider text-gray-300">
+                                Catálogo Atual (<span id="admin-count">0</span> títulos)
+                            </h3>
+                            <div class="flex items-center gap-2">
+                                <button onclick="resetToDefaultCatalog()" class="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-gray-200 text-xs font-semibold px-3 py-2 rounded-lg transition-all" title="Restaurar filmes originais">
+                                    <i class="fa-solid fa-rotate-left"></i>
+                                    Restaurar Padrão
+                                </button>
+                                <button onclick="exportCatalogHTML()" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow transition-all">
+                                    <i class="fa-solid fa-download"></i>
+                                    Baixar index.html Atualizado
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Guia Rápido Visual para Publicar no GitHub Pages -->
+                        <div class="bg-gradient-to-r from-emerald-950/60 to-black/60 p-3.5 rounded-xl border border-emerald-500/30 space-y-2">
+                            <div class="flex items-center gap-2 text-xs font-bold text-emerald-400">
+                                <i class="fa-brands fa-github text-base"></i>
+                                <span>Como publicar suas alterações no GitHub Pages para todos verem:</span>
+                            </div>
+                            <ol class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-gray-300">
+                                <li class="bg-black/40 p-2 rounded-lg border border-white/10">
+                                    <strong class="text-white block mb-0.5">1. Salve & Baixe</strong>
+                                    Adicione seus filmes e clique em <span class="text-emerald-400 font-semibold">"Baixar index.html Atualizado"</span>.
+                                </li>
+                                <li class="bg-black/40 p-2 rounded-lg border border-white/10">
+                                    <strong class="text-white block mb-0.5">2. Envie ao GitHub</strong>
+                                    Abra seu repositório no GitHub, clique em <strong>Add file → Upload files</strong> e envie o novo <code>index.html</code>.
+                                </li>
+                                <li class="bg-black/40 p-2 rounded-lg border border-white/10">
+                                    <strong class="text-white block mb-0.5">3. Commit Changes</strong>
+                                    Clique em <strong>Commit changes</strong>. Em ~30 segundos o site estará atualizado no ar!
+                                </li>
+                            </ol>
+                        </div>
+
+                        <!-- Lista rolável de filmes -->
+                        <div id="admin-movie-list" class="space-y-2 max-h-[380px] overflow-y-auto pr-1">
+                            <!-- Itens gerados via JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== NOTIFICAÇÃO TOAST ==================== -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-netflix-card border border-white/20 text-white px-4 py-3 rounded-xl shadow-2xl text-sm font-medium">
+        <span class="w-2 h-2 rounded-full bg-netflix-red"></span>
+        <span id="toast-message">Ação realizada!</span>
+    </div>
+
+    <!-- ==================== LÓGICA JAVASCRIPT ==================== -->
+    <script>
+        /**
+         * CATÁLOGO PADRÃO EMBUTIDO
+         * Quando você clica em "Baixar index.html Atualizado" no painel admin,
+         * esta lista é substituída automaticamente pelos seus novos filmes/séries!
+         */
+        const DEFAULT_CATALOG = [
+            {
+                id: 'item-1',
+                title: 'Lágrimas de Aço (Tears of Steel)',
+                type: 'movie',
+                category: 'Ficção Científica',
+                year: 2026,
+                age: '14+',
+                duration: '12min • Full HD',
+                match: '99% relevante',
+                genre: 'Ficção Científica, Ação, Cyberpunk',
+                cast: 'Derek de Lint, Sergio Hasselbaink, Rogier Schippers',
+                featured: true,
+                image: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=1200&q=80',
+                banner: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=1600&q=80',
+                videoType: 'mp4',
+                videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
+                synopsis: 'Em uma Amsterdã futurista dominada por robôs gigantes, um grupo de cientistas e guerreiros se reúne em um antigo laboratório para reviver uma memória crucial e salvar a humanidade.'
+            },
+            {
+                id: 'item-2',
+                title: 'Sintel: A Busca pelo Dragão',
+                type: 'movie',
+                category: 'Animação',
+                year: 2026,
+                age: '12+',
+                duration: '15min • Full HD',
+                match: '98% relevante',
+                genre: 'Animação, Fantasia Épica, Aventura',
+                cast: 'Halina Reijn, Thom Hoffman',
+                featured: false,
+                image: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80',
+                banner: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1600&q=80',
+                videoType: 'mp4',
+                videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4',
+                synopsis: 'Uma jovem guerreira solitária atravessa montanhas congeladas e templos antigos em uma jornada emocionante para resgatar seu pequeno dragão de estimação, Scales.'
+            },
+            {
+                id: 'item-3',
+                title: 'Big Buck Bunny: A Vingança na Floresta',
+                type: 'movie',
+                category: 'Comédia',
+                year: 2026,
+                age: 'L',
+                duration: '10min • Full HD',
+                match: '97% relevante',
+                genre: 'Comédia, Animação, Família',
+                cast: 'Produção Blender Institute',
+                featured: false,
+                image: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1200&q=80',
+                banner: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1600&q=80',
+                videoType: 'mp4',
+                videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+                synopsis: 'Um coelho gigante de coração mole decide dar uma lição inesquecível em três roedores travessos que atormentam os pequenos animais da floresta.'
+            },
+            {
+                id: 'item-4',
+                title: 'Sonhos de Elefante (Elephants Dream)',
+                type: 'series',
+                category: 'Ficção Científica',
+                year: 2026,
+                age: '12+',
+                duration: '2 Temporadas (3 Episódios)',
+                match: '96% relevante',
+                genre: 'Ficção Científica, Mistério, Surreal',
+                cast: 'Tygo Gernandt, Cas Jansen',
+                featured: false,
+                image: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=80',
+                banner: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1600&q=80',
+                videoType: 'mp4',
+                videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
+                episodes: [
+                    {
+                        season: 1,
+                        title: 'T1:E1 - A Máquina Infinita',
+                        duration: '11min',
+                        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4'
+                    },
+                    {
+                        season: 1,
+                        title: 'T1:E2 - Engrenagens do Tempo',
+                        duration: '12min',
+                        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4'
+                    },
+                    {
+                        season: 2,
+                        title: 'T2:E1 - O Despertar',
+                        duration: '15min',
+                        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4'
+                    }
+                ],
+                synopsis: 'Dois viajantes exploram uma colossal e enigmática máquina mecânica que parece reagir aos seus próprios pensamentos e medos.'
+            },
+            {
+                id: 'item-5',
+                title: 'Velocidade Máxima: Pista Extrema',
+                type: 'movie',
+                category: 'Ação',
+                year: 2025,
+                age: '14+',
+                duration: '1h 58min',
+                match: '95% relevante',
+                genre: 'Ação, Corrida, Automóveis',
+                cast: 'Kenji Takahashi, Rafael Silva, Chloe Bennett',
+                featured: false,
+                image: 'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?auto=format&fit=crop&w=1200&q=80',
+                banner: 'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?auto=format&fit=crop&w=1600&q=80',
+                videoType: 'mp4',
+                videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+                synopsis: 'Testes extremos de velocidade e adrenalina nas pistas mais desafiadoras do mundo, onde cada milésimo de segundo define o campeão.'
+            },
+            {
+                id: 'item-6',
+                title: 'A Casa das Sombras',
+                type: 'movie',
+                category: 'Terror',
+                year: 2026,
+                age: '16+',
+                duration: '2h 08min',
+                match: '94% relevante',
+                genre: 'Terror, Suspense, Sobrenatural',
+                cast: 'Mateus Solano, Viktor Krum, Sarah Jenkins',
+                featured: false,
+                image: 'https://images.unsplash.com/photo-1509347528160-9a9e33742cdb?auto=format&fit=crop&w=1200&q=80',
+                banner: 'https://images.unsplash.com/photo-1509347528160-9a9e33742cdb?auto=format&fit=crop&w=1600&q=80',
+                videoType: 'mp4',
+                videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
+                synopsis: 'Quando as luzes se apagam em uma mansão isolada, segredos antigos despertam e cada corredor esconde um novo pesadelo.'
+            },
+            {
+                id: 'item-7',
+                title: 'Crônicas da Estrada',
+                type: 'series',
+                category: 'Ação',
+                year: 2026,
+                age: '14+',
+                duration: '1 Temporada (2 Episódios)',
+                match: '97% relevante',
+                genre: 'Ação, Aventura, Drama',
+                cast: 'Camila Queiroz, Rodrigo Santoro',
+                featured: false,
+                image: 'https://images.unsplash.com/photo-1478720568477-152d9b164e26?auto=format&fit=crop&w=1200&q=80',
+                banner: 'https://images.unsplash.com/photo-1478720568477-152d9b164e26?auto=format&fit=crop&w=1600&q=80',
+                videoType: 'mp4',
+                videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4',
+                episodes: [
+                    {
+                        season: 1,
+                        title: 'T1:E1 - Rumo ao Horizonte',
+                        duration: '15min',
+                        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4'
+                    },
+                    {
+                        season: 1,
+                        title: 'T1:E2 - Tempestade no Deserto',
+                        duration: '14min',
+                        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4'
+                    }
+                ],
+                synopsis: 'Uma jornada inesquecível pelas estradas mais icônicas do continente, revelando histórias ocultas e paisagens de tirar o fôlego.'
+            },
+            {
+                id: 'item-8',
+                title: 'A Grande Corrida Subaru',
+                type: 'movie',
+                category: 'Ação',
+                year: 2026,
+                age: '10+',
+                duration: '1h 45min',
+                match: '93% relevante',
+                genre: 'Ação, Esporte, Aventura',
+                cast: 'Arthur Pendelton, Elena Rostova',
+                featured: false,
+                image: 'https://images.unsplash.com/photo-1514539079130-25950c84af65?auto=format&fit=crop&w=1200&q=80',
+                banner: 'https://images.unsplash.com/photo-1514539079130-25950c84af65?auto=format&fit=crop&w=1600&q=80',
+                videoType: 'mp4',
+                videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/SubaruOutbackOnStreetAndDirt.mp4',
+                synopsis: 'Do asfalto urbano às trilhas mais selvagens, pilotos encaram condições climáticas extremas em busca do troféu mundial.'
+            }
+        ];
+
+        // ==================== ESTADO DA APLICAÇÃO ====================
+        const STORAGE_KEY = 'cineflix_catalog_v3';
+        const MYLIST_KEY = 'cineflix_mylist_v3';
+        const HISTORY_KEY = 'cineflix_continue_watching_v3';
+        const ADMIN_PASS = '84507062';
+
+        // Captura o template HTML limpo no carregamento para exportação perfeita no GitHub Pages
+        const CLEAN_HTML_TEMPLATE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+        let catalog = [];
+        let myList = [];
+        let continueWatching = [];
+        let currentFilter = 'all';
+        let searchQuery = '';
+        let activeHlsInstance = null;
+        let currentPlayingItem = null;
+        let currentEpisodeIndex = 0;
+        let isAdminAuthenticated = false;
+        let currentModalItem = null;
+
+        // ==================== FALLBACK INTELIGENTE DE CAPA SVG ====================
+        function getFallbackPosterSVG(title = 'CINEFLIX', isWide = false) {
+            const safeTitle = String(title || 'CINEFLIX')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .slice(0, 34);
+            const width = isWide ? 1280 : 600;
+            const height = isWide ? 720 : 340;
+            const fontSize = isWide ? 44 : 26;
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+                <defs>
+                    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#1f1f1f"/>
+                        <stop offset="50%" stop-color="#141414"/>
+                        <stop offset="100%" stop-color="#3b070a"/>
+                    </linearGradient>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#bg)"/>
+                <text x="50%" y="42%" dominant-baseline="middle" text-anchor="middle" fill="#E50914" font-family="Arial, sans-serif" font-weight="900" font-size="${Math.round(fontSize * 0.7)}" letter-spacing="4">CINEFLIX</text>
+                <text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-weight="700" font-size="${fontSize}">${safeTitle}</text>
+            </svg>`;
+            return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+        }
+
+        function applyImageFallback(imgEl, title, isWide = false) {
+            imgEl.onerror = null;
+            imgEl.src = getFallbackPosterSVG(title, isWide);
+        }
+
+        // ==================== INICIALIZAÇÃO ====================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            renderHero();
+            renderCatalog();
+            updateMyListBadge();
+
+            window.addEventListener('scroll', () => {
+                const navbar = document.getElementById('navbar');
+                if (window.scrollY > 30) {
+                    navbar.classList.add('bg-netflix-black/95', 'shadow-lg');
+                    navbar.classList.remove('bg-gradient-to-b');
+                } else {
+                    navbar.classList.remove('bg-netflix-black/95', 'shadow-lg');
+                    navbar.classList.add('bg-gradient-to-b');
+                }
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeDetailModal();
+                    closePlayerModal();
+                    closeAdminAuthModal();
+                    closeAdminModal();
+                }
+            });
+        });
+
+        function loadState() {
+            try {
+                const savedCatalog = localStorage.getItem(STORAGE_KEY);
+                catalog = savedCatalog ? JSON.parse(savedCatalog) : [...DEFAULT_CATALOG];
+                if (!Array.isArray(catalog) || catalog.length === 0) {
+                    catalog = [...DEFAULT_CATALOG];
+                }
+            } catch (e) {
+                catalog = [...DEFAULT_CATALOG];
+            }
+
+            try {
+                const savedList = localStorage.getItem(MYLIST_KEY);
+                myList = savedList ? JSON.parse(savedList) : [];
+            } catch (e) {
+                myList = [];
+            }
+
+            try {
+                const savedHistory = localStorage.getItem(HISTORY_KEY);
+                continueWatching = savedHistory ? JSON.parse(savedHistory) : [];
+            } catch (e) {
+                continueWatching = [];
+            }
+        }
+
+        function saveCatalogToStorage() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(catalog));
+        }
+
+        function saveMyListToStorage() {
+            localStorage.setItem(MYLIST_KEY, JSON.stringify(myList));
+            updateMyListBadge();
+        }
+
+        function saveContinueWatching(itemId, episodeIdx = 0, currentTime = 0, duration = 0) {
+            const existingIdx = continueWatching.findIndex(entry => entry.id === itemId);
+            const progressPercent = duration > 0 ? Math.min(98, Math.max(5, Math.round((currentTime / duration) * 100))) : 15;
+            const record = {
+                id: itemId,
+                episodeIdx,
+                currentTime,
+                duration,
+                progress: progressPercent,
+                updatedAt: Date.now()
+            };
+
+            if (existingIdx !== -1) {
+                continueWatching.splice(existingIdx, 1);
+            }
+            continueWatching.unshift(record);
+            if (continueWatching.length > 15) continueWatching.pop();
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(continueWatching));
+        }
+
+        function removeFromContinueWatching(itemId, e) {
+            if (e) e.stopPropagation();
+            continueWatching = continueWatching.filter(entry => entry.id !== itemId);
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(continueWatching));
+            renderCatalog();
+            showToast('Removido de Continuar Assistindo');
+        }
+
+        function updateMyListBadge() {
+            const badge = document.getElementById('mylist-badge');
+            if (myList.length > 0) {
+                badge.textContent = myList.length;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // ==================== BANNER HERO ====================
+        function renderHero() {
+            const featured = catalog.find(item => item.featured) || catalog[0];
+            if (!featured) return;
+
+            const heroBackdrop = document.getElementById('hero-backdrop');
+            heroBackdrop.onerror = () => applyImageFallback(heroBackdrop, featured.title, true);
+            heroBackdrop.src = featured.banner || featured.image;
+
+            document.getElementById('hero-genre-tag').textContent = featured.genre || featured.category;
+            document.getElementById('hero-title').textContent = featured.title;
+            document.getElementById('hero-match').textContent = featured.match || '98% relevante';
+            document.getElementById('hero-year').textContent = featured.year;
+            document.getElementById('hero-age').textContent = featured.age;
+            document.getElementById('hero-duration').textContent = featured.duration;
+            document.getElementById('hero-synopsis').textContent = featured.synopsis;
+
+            document.getElementById('hero-play-btn').onclick = () => openPlayerModal(featured.id, 0);
+            document.getElementById('hero-info-btn').onclick = () => openDetailModal(featured.id);
+
+            const listBtn = document.getElementById('hero-list-btn');
+            const inList = myList.includes(featured.id);
+            listBtn.innerHTML = inList
+                ? `<i class="fa-solid fa-check text-green-400"></i><span class="hidden sm:inline">Na Minha Lista</span>`
+                : `<i class="fa-solid fa-plus"></i><span class="hidden sm:inline">Minha Lista</span>`;
+            listBtn.onclick = () => {
+                toggleMyList(featured.id);
+                renderHero();
+            };
+        }
+
+        // ==================== FILTROS E BUSCA ====================
+        function setFilter(filter) {
+            currentFilter = filter;
+            searchQuery = '';
+            document.getElementById('search-input').value = '';
+            document.getElementById('clear-search').classList.add('hidden');
+
+            document.querySelectorAll('.nav-link').forEach(btn => {
+                btn.classList.remove('text-white', 'font-semibold');
+                btn.classList.add('text-gray-300');
+            });
+            const activeDesktop = document.getElementById(`nav-${filter}`);
+            if (activeDesktop) {
+                activeDesktop.classList.add('text-white', 'font-semibold');
+                activeDesktop.classList.remove('text-gray-300');
+            }
+
+            document.querySelectorAll('.mobile-nav-link').forEach(btn => {
+                if (btn.dataset.cat === filter) {
+                    btn.className = 'mobile-nav-link shrink-0 px-3 py-1.5 rounded-full bg-white text-black font-semibold';
+                } else {
+                    btn.className = 'mobile-nav-link shrink-0 px-3 py-1.5 rounded-full bg-white/10 text-gray-200';
+                }
+            });
+
+            renderCatalog();
+        }
+
+        function resetFilter() {
+            setFilter('all');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function handleSearch(value) {
+            searchQuery = value.trim().toLowerCase();
+            const clearBtn = document.getElementById('clear-search');
+            if (searchQuery.length > 0) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+            renderCatalog();
+        }
+
+        function clearSearch() {
+            document.getElementById('search-input').value = '';
+            handleSearch('');
+        }
+
+        // ==================== RENDERIZAÇÃO DO CATÁLOGO ====================
+        function renderCatalog() {
+            const container = document.getElementById('catalog-container');
+            const heroSection = document.getElementById('hero-section');
+
+            // Modo Busca em Tempo Real
+            if (searchQuery.length > 0) {
+                heroSection.classList.add('hidden');
+                container.classList.remove('-mt-8', 'sm:-mt-14');
+                container.classList.add('pt-28');
+
+                const results = catalog.filter(item =>
+                    item.title.toLowerCase().includes(searchQuery) ||
+                    (item.genre && item.genre.toLowerCase().includes(searchQuery)) ||
+                    (item.category && item.category.toLowerCase().includes(searchQuery)) ||
+                    (item.synopsis && item.synopsis.toLowerCase().includes(searchQuery))
+                );
+
+                container.innerHTML = `
+                    <div class="px-4 sm:px-8 lg:px-12 space-y-6">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-xl sm:text-2xl font-bold">
+                                Resultados para "<span class="text-netflix-red">${escapeHTML(searchQuery)}</span>" (${results.length})
+                            </h2>
+                            <button onclick="clearSearch()" class="text-xs text-gray-400 hover:text-white underline">Limpar busca</button>
+                        </div>
+                        ${results.length === 0 ? `
+                            <div class="text-center py-20 bg-white/5 rounded-2xl border border-white/10">
+                                <i class="fa-solid fa-film text-4xl text-gray-500 mb-3"></i>
+                                <p class="text-lg font-semibold text-gray-300">Nenhum título encontrado.</p>
+                                <p class="text-sm text-gray-400 mt-1">Tente buscar por outro nome ou gênero.</p>
+                            </div>
+                        ` : `
+                            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-5">
+                                ${results.map(item => createMovieCardHTML(item, true)).join('')}
+                            </div>
+                        `}
+                    </div>
+                `;
+                return;
+            }
+
+            // Restaura Hero fora da busca
+            heroSection.classList.remove('hidden');
+            container.classList.add('-mt-8', 'sm:-mt-14');
+            container.classList.remove('pt-28');
+
+            // Modo Minha Lista
+            if (currentFilter === 'mylist') {
+                const savedItems = catalog.filter(item => myList.includes(item.id));
+                container.innerHTML = `
+                    <div class="px-4 sm:px-8 lg:px-12 pt-10 space-y-6">
+                        <h2 class="text-2xl sm:text-3xl font-bold">Minha Lista (${savedItems.length})</h2>
+                        ${savedItems.length === 0 ? `
+                            <div class="text-center py-16 bg-white/5 rounded-2xl border border-white/10">
+                                <i class="fa-solid fa-bookmark text-4xl text-gray-500 mb-3"></i>
+                                <p class="text-lg font-semibold text-gray-300">Sua lista ainda está vazia.</p>
+                                <p class="text-sm text-gray-400 mt-1">Clique no botão "+" em qualquer filme ou série para salvar aqui.</p>
+                            </div>
+                        ` : `
+                            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-5">
+                                ${savedItems.map(item => createMovieCardHTML(item, true)).join('')}
+                            </div>
+                        `}
+                    </div>
+                `;
+                return;
+            }
+
+            // Filtragem por categoria ou tipo
+            let filteredItems = [...catalog];
+            if (currentFilter === 'movies') {
+                filteredItems = catalog.filter(i => i.type === 'movie');
+            } else if (currentFilter === 'series') {
+                filteredItems = catalog.filter(i => i.type === 'series');
+            } else if (currentFilter !== 'all') {
+                filteredItems = catalog.filter(i =>
+                    (i.category && i.category.toLowerCase().includes(currentFilter.toLowerCase())) ||
+                    (i.genre && i.genre.toLowerCase().includes(currentFilter.toLowerCase()))
+                );
+            }
+
+            let htmlSections = '';
+
+            // Seção "Continuar Assistindo" (salva no localStorage do visitante)
+            if (currentFilter === 'all' && continueWatching.length > 0) {
+                const validHistory = continueWatching
+                    .map(entry => {
+                        const item = catalog.find(c => c.id === entry.id);
+                        return item ? { ...item, historyEntry: entry } : null;
+                    })
+                    .filter(Boolean);
+
+                if (validHistory.length > 0) {
+                    htmlSections += createCarouselSectionHTML(
+                        'Continuar Assistindo',
+                        validHistory,
+                        'row-continue-watching',
+                        true
+                    );
+                }
+            }
+
+            // Carrosséis por Categorias
+            const categories = [...new Set(filteredItems.map(item => item.category || 'Destaques'))];
+
+            if (categories.length === 0) {
+                htmlSections += `
+                    <div class="px-4 sm:px-8 lg:px-12 pt-10">
+                        <div class="text-center py-16 bg-white/5 rounded-2xl border border-white/10">
+                            <p class="text-lg font-semibold text-gray-300">Nenhum título nesta categoria ainda.</p>
+                            <button onclick="setFilter('all')" class="mt-4 px-5 py-2 bg-netflix-red rounded-lg text-sm font-bold">Ver Todos</button>
+                        </div>
+                    </div>
+                `;
+            } else {
+                categories.forEach((cat, index) => {
+                    const catItems = filteredItems.filter(item => (item.category || 'Destaques') === cat);
+                    htmlSections += createCarouselSectionHTML(cat, catItems, `row-${index}`, false);
+                });
+            }
+
+            container.innerHTML = htmlSections;
+        }
+
+        function createCarouselSectionHTML(title, items, rowId, isContinueRow = false) {
+            return `
+                <section class="space-y-3 group/row relative">
+                    <div class="px-4 sm:px-8 lg:px-12 flex items-center justify-between">
+                        <h2 class="text-lg sm:text-xl lg:text-2xl font-bold tracking-tight text-white flex items-center gap-2">
+                            ${escapeHTML(title)}
+                            <span class="text-xs font-normal text-netflix-red opacity-0 group-hover/row:opacity-100 transition-opacity">Explorar ›</span>
+                        </h2>
+                    </div>
+
+                    <div class="relative">
+                        <!-- Seta Esquerda Desktop -->
+                        <button 
+                            onclick="scrollRow('${rowId}', -1)" 
+                            aria-label="Anterior"
+                            class="hidden md:flex items-center justify-center absolute left-0 top-0 bottom-0 z-30 w-12 bg-black/65 hover:bg-black/90 text-white opacity-0 group-hover/row:opacity-100 transition-opacity"
+                        >
+                            <i class="fa-solid fa-chevron-left text-xl"></i>
+                        </button>
+
+                        <!-- Trilho Horizontal -->
+                        <div id="${rowId}" class="flex items-stretch gap-3 sm:gap-4 overflow-x-auto no-scrollbar px-4 sm:px-8 lg:px-12 py-3 scroll-smooth">
+                            ${items.map(item => createMovieCardHTML(item, false, isContinueRow)).join('')}
+                        </div>
+
+                        <!-- Seta Direita Desktop -->
+                        <button 
+                            onclick="scrollRow('${rowId}', 1)" 
+                            aria-label="Próximo"
+                            class="hidden md:flex items-center justify-center absolute right-0 top-0 bottom-0 z-30 w-12 bg-black/65 hover:bg-black/90 text-white opacity-0 group-hover/row:opacity-100 transition-opacity"
+                        >
+                            <i class="fa-solid fa-chevron-right text-xl"></i>
+                        </button>
+                    </div>
+                </section>
+            `;
+        }
+
+        function createMovieCardHTML(item, isGrid = false, isContinueRow = false) {
+            const inList = myList.includes(item.id);
+            const widthClass = isGrid ? 'w-full' : 'w-44 sm:w-56 md:w-64 lg:w-72 shrink-0';
+            const history = item.historyEntry;
+            const epIdx = history ? history.episodeIdx : 0;
+            const safeTitleAttr = escapeHTML(item.title);
+
+            return `
+                <article onclick="openDetailModal('${item.id}')" class="movie-card ${widthClass} bg-netflix-card rounded-xl overflow-hidden cursor-pointer border border-white/10 flex flex-col justify-between relative group">
+                    <!-- Imagem da Capa com Fallback SVG Automático -->
+                    <div class="relative aspect-video w-full overflow-hidden bg-black">
+                        <img 
+                            src="${item.image}" 
+                            alt="${safeTitleAttr}" 
+                            loading="lazy"
+                            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            onerror="applyImageFallback(this, '${safeTitleAttr.replace(/'/g, "\\'")}', false)"
+                        >
+                        <div class="absolute inset-0 bg-gradient-to-t from-netflix-card via-transparent to-black/30 opacity-85"></div>
+
+                        <!-- Tag Tipo -->
+                        <span class="absolute top-2.5 left-2.5 bg-black/75 backdrop-blur-sm text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border border-white/15">
+                            ${item.type === 'series' ? 'Série' : 'Filme'}
+                        </span>
+
+                        ${isContinueRow ? `
+                            <button onclick="removeFromContinueWatching('${item.id}', event)" title="Remover do histórico" class="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/80 hover:bg-netflix-red text-white flex items-center justify-center text-xs transition-colors">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        ` : ''}
+
+                        <!-- Botão Play Rápido -->
+                        <button 
+                            onclick="event.stopPropagation(); openPlayerModal('${item.id}', ${epIdx})" 
+                            title="Assistir Agora"
+                            class="absolute bottom-2.5 right-2.5 w-9 h-9 rounded-full bg-white text-black flex items-center justify-center shadow-lg opacity-95 sm:opacity-0 sm:group-hover:opacity-100 transform sm:translate-y-2 sm:group-hover:translate-y-0 transition-all hover:bg-netflix-red hover:text-white"
+                        >
+                            <i class="fa-solid fa-play text-xs ml-0.5"></i>
+                        </button>
+
+                        ${history ? `
+                            <div class="absolute bottom-0 left-0 right-0 h-1 bg-white/25">
+                                <div class="h-full bg-netflix-red" style="width: ${history.progress}%"></div>
+                            </div>
+                        ` : ''}
+                    </div>
+
+                    <!-- Informações do Card -->
+                    <div class="p-3 space-y-1.5 flex-1 flex flex-col justify-between">
+                        <div>
+                            <h3 class="font-bold text-xs sm:text-sm text-white line-clamp-1 group-hover:text-netflix-red transition-colors">
+                                ${safeTitleAttr}
+                            </h3>
+                            <div class="flex items-center gap-2 text-[11px] text-gray-400 mt-0.5">
+                                <span class="text-green-400 font-semibold">${item.match || '97%'}</span>
+                                <span>${item.year}</span>
+                                <span class="px-1 border border-gray-600 rounded text-[10px]">${item.age}</span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between pt-1.5 border-t border-white/5">
+                            <span class="text-[11px] text-gray-400 truncate max-w-[75%]">
+                                ${isContinueRow && item.episodes && item.episodes[epIdx] ? escapeHTML(item.episodes[epIdx].title) : escapeHTML(item.genre || item.category)}
+                            </span>
+                            <button 
+                                onclick="event.stopPropagation(); toggleMyList('${item.id}')" 
+                                title="${inList ? 'Remover da Minha Lista' : 'Adicionar à Minha Lista'}"
+                                class="w-7 h-7 rounded-full border border-white/30 hover:border-white flex items-center justify-center text-gray-200 hover:text-white transition-colors text-xs"
+                            >
+                                ${inList ? '<i class="fa-solid fa-check text-green-400"></i>' : '<i class="fa-solid fa-plus"></i>'}
+                            </button>
+                        </div>
+                    </div>
+                </article>
+            `;
+        }
+
+        function scrollRow(rowId, direction) {
+            const row = document.getElementById(rowId);
+            if (!row) return;
+            const scrollAmount = row.clientWidth * 0.78;
+            row.scrollBy({ left: direction * scrollAmount, behavior: 'smooth' });
+        }
+
+        // ==================== MINHA LISTA ====================
+        function toggleMyList(id) {
+            const index = myList.indexOf(id);
+            if (index === -1) {
+                myList.push(id);
+                showToast('Adicionado à Minha Lista');
+            } else {
+                myList.splice(index, 1);
+                showToast('Removido da Minha Lista');
+            }
+            saveMyListToStorage();
+            renderCatalog();
+            renderHero();
+        }
+
+        // ==================== MODAL DE DETALHES ====================
+        function openDetailModal(id) {
+            const item = catalog.find(m => m.id === id);
+            if (!item) return;
+            currentModalItem = item;
+
+            const modalBackdrop = document.getElementById('modal-backdrop');
+            modalBackdrop.onerror = () => applyImageFallback(modalBackdrop, item.title, true);
+            modalBackdrop.src = item.banner || item.image;
+
+            document.getElementById('modal-badge').textContent = item.type === 'series' ? 'Série Original' : 'Filme em Destaque';
+            document.getElementById('modal-title').textContent = item.title;
+            document.getElementById('modal-match').textContent = item.match || '98% relevante';
+            document.getElementById('modal-year').textContent = item.year;
+            document.getElementById('modal-age').textContent = item.age;
+            document.getElementById('modal-duration').textContent = item.duration;
+            document.getElementById('modal-synopsis').textContent = item.synopsis;
+            document.getElementById('modal-genre').textContent = item.genre || item.category;
+            document.getElementById('modal-category').textContent = item.category;
+            document.getElementById('modal-cast').textContent = item.cast || 'Elenco Estrelado';
+
+            document.getElementById('modal-play-btn').onclick = () => {
+                closeDetailModal();
+                openPlayerModal(item.id, 0);
+            };
+
+            const updateModalListBtn = () => {
+                const inList = myList.includes(item.id);
+                const btn = document.getElementById('modal-list-btn');
+                btn.innerHTML = inList
+                    ? `<i class="fa-solid fa-check text-green-400"></i><span>Salvo na Lista</span>`
+                    : `<i class="fa-solid fa-plus"></i><span>Minha Lista</span>`;
+            };
+            updateModalListBtn();
+
+            document.getElementById('modal-list-btn').onclick = () => {
+                toggleMyList(item.id);
+                updateModalListBtn();
+            };
+
+            // Renderizar temporadas e episódios se for Série
+            const epSection = document.getElementById('modal-episodes-section');
+            const seasonSelect = document.getElementById('modal-season-select');
+
+            if (item.type === 'series' && Array.isArray(item.episodes) && item.episodes.length > 0) {
+                epSection.classList.remove('hidden');
+                const seasons = [...new Set(item.episodes.map(ep => ep.season || 1))];
+                seasonSelect.innerHTML = `<option value="all">Todas as Temporadas (${seasons.length})</option>` +
+                    seasons.map(s => `<option value="${s}">Temporada ${s}</option>`).join('');
+                renderModalEpisodeList(item, 'all');
+            } else {
+                epSection.classList.add('hidden');
+            }
+
+            const modal = document.getElementById('detail-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function filterModalEpisodesBySeason(seasonVal) {
+            if (!currentModalItem) return;
+            renderModalEpisodeList(currentModalItem, seasonVal);
+        }
+
+        function renderModalEpisodeList(item, seasonFilter = 'all') {
+            const epList = document.getElementById('modal-episodes-list');
+            epList.innerHTML = item.episodes.map((ep, idx) => {
+                const epSeason = String(ep.season || 1);
+                if (seasonFilter !== 'all' && epSeason !== String(seasonFilter)) return '';
+                return `
+                    <button onclick="closeDetailModal(); openPlayerModal('${item.id}', ${idx})" class="w-full flex items-center justify-between gap-3 p-3 rounded-xl bg-black/50 hover:bg-white/15 border border-white/10 transition-colors text-left group">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-8 h-8 rounded-full bg-white/10 group-hover:bg-netflix-red flex items-center justify-center text-xs font-bold shrink-0">
+                                <i class="fa-solid fa-play text-[10px]"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-xs sm:text-sm font-semibold text-white truncate">${escapeHTML(ep.title)}</p>
+                                <p class="text-[11px] text-gray-400">Temporada ${epSeason} • ${escapeHTML(ep.duration || 'Episódio')}</p>
+                            </div>
+                        </div>
+                        <span class="text-xs text-netflix-red font-semibold shrink-0">Assistir</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function closeDetailModal() {
+            const modal = document.getElementById('detail-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // ==================== PLAYER DE VÍDEO 100% INTERNO ====================
+        /**
+         * Converte e prepara qualquer link (MP4, WebM, OGG, HLS .m3u8, Google Drive, YouTube ou Embed)
+         * para reprodução 100% interna sem redirecionamentos externos.
+         */
+        function resolveInternalStream(url, forcedType = 'auto') {
+            const cleanUrl = (url || '').trim();
+
+            if (forcedType === 'mp4' || (forcedType === 'auto' && /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(cleanUrl))) {
+                return { kind: 'html5', src: cleanUrl };
+            }
+
+            if (forcedType === 'hls' || (forcedType === 'auto' && /\.m3u8(\?.*)?$/i.test(cleanUrl))) {
+                return { kind: 'hls', src: cleanUrl };
+            }
+
+            if (forcedType === 'drive' || (forcedType === 'auto' && cleanUrl.includes('drive.google.com'))) {
+                const fileIdMatch = cleanUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) || cleanUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+                if (fileIdMatch && fileIdMatch[1]) {
+                    return {
+                        kind: 'iframe',
+                        src: `https://drive.google.com/file/d/${fileIdMatch[1]}/preview`
+                    };
+                }
+            }
+
+            if (forcedType === 'youtube' || (forcedType === 'auto' && (cleanUrl.includes('youtube.com') || cleanUrl.includes('youtu.be')))) {
+                let videoId = '';
+                if (cleanUrl.includes('youtu.be/')) {
+                    videoId = cleanUrl.split('youtu.be/')[1].split(/[?&]/)[0];
+                } else if (cleanUrl.includes('watch?v=')) {
+                    videoId = cleanUrl.split('watch?v=')[1].split('&')[0];
+                } else if (cleanUrl.includes('/embed/')) {
+                    videoId = cleanUrl.split('/embed/')[1].split(/[?&]/)[0];
+                }
+                if (videoId) {
+                    return {
+                        kind: 'iframe',
+                        src: `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`
+                    };
+                }
+            }
+
+            return { kind: 'iframe', src: cleanUrl };
+        }
+
+        function openPlayerModal(itemId, episodeIndex = 0) {
+            const item = catalog.find(m => m.id === itemId);
+            if (!item) return;
+
+            currentPlayingItem = item;
+            currentEpisodeIndex = episodeIndex;
+
+            let activeUrl = item.videoUrl;
+            let activeTitle = item.title;
+            let activeSubtitle = `${item.category} • ${item.year}`;
+
+            const hasEpisodes = item.type === 'series' && Array.isArray(item.episodes) && item.episodes.length > 0;
+            const epToggleBtn = document.getElementById('player-episodes-toggle');
+            const epDrawer = document.getElementById('player-episodes-drawer');
+
+            if (hasEpisodes) {
+                const ep = item.episodes[episodeIndex] || item.episodes[0];
+                activeUrl = ep.videoUrl;
+                activeTitle = `${item.title} — ${ep.title}`;
+                activeSubtitle = `Temporada ${ep.season || 1} • Episódio ${episodeIndex + 1} de ${item.episodes.length}`;
+                epToggleBtn.classList.remove('hidden');
+                epToggleBtn.classList.add('flex');
+                renderPlayerEpisodesDrawer();
+            } else {
+                epToggleBtn.classList.add('hidden');
+                epToggleBtn.classList.remove('flex');
+                epDrawer.classList.add('hidden');
+                epDrawer.classList.remove('flex');
+            }
+
+            // Salva no histórico "Continuar Assistindo"
+            saveContinueWatching(item.id, episodeIndex, 0, 0);
+
+            document.getElementById('player-title').textContent = activeTitle;
+            document.getElementById('player-subtitle').textContent = activeSubtitle;
+
+            const wrapper = document.getElementById('player-wrapper');
+            const nativeControls = document.getElementById('player-native-controls');
+            const speedSelect = document.getElementById('playback-speed');
+            speedSelect.value = '1';
+
+            if (activeHlsInstance) {
+                activeHlsInstance.destroy();
+                activeHlsInstance = null;
+            }
+
+            const stream = resolveInternalStream(activeUrl, item.videoType || 'auto');
+
+            if (stream.kind === 'html5' || stream.kind === 'hls') {
+                nativeControls.classList.remove('hidden');
+                nativeControls.classList.add('flex');
+
+                wrapper.innerHTML = `
+                    <video id="internal-html5-video" controls autoplay playsinline preload="metadata" poster="${item.banner || item.image}" class="w-full h-full max-h-[84vh] rounded-xl bg-black shadow-2xl focus:outline-none">
+                        Seu navegador não suporta a reprodução de vídeo HTML5.
+                    </video>
+                `;
+
+                const videoEl = document.getElementById('internal-html5-video');
+
+                // Restaura posição salva se houver
+                const savedEntry = continueWatching.find(e => e.id === item.id && e.episodeIdx === episodeIndex);
+                if (savedEntry && savedEntry.currentTime > 5 && savedEntry.progress < 92) {
+                    videoEl.addEventListener('loadedmetadata', () => {
+                        videoEl.currentTime = savedEntry.currentTime;
+                    }, { once: true });
+                }
+
+                // Atualiza progresso automaticamente no localStorage
+                videoEl.addEventListener('timeupdate', () => {
+                    if (Math.floor(videoEl.currentTime) % 5 === 0) {
+                        saveContinueWatching(item.id, episodeIndex, videoEl.currentTime, videoEl.duration);
+                    }
+                });
+
+                // Avança automaticamente para o próximo episódio ao terminar
+                videoEl.addEventListener('ended', () => {
+                    if (hasEpisodes && episodeIndex + 1 < item.episodes.length) {
+                        showToast('Iniciando próximo episódio...');
+                        openPlayerModal(item.id, episodeIndex + 1);
+                    }
+                });
+
+                if (stream.kind === 'hls' && window.Hls && Hls.isSupported()) {
+                    activeHlsInstance = new Hls();
+                    activeHlsInstance.loadSource(stream.src);
+                    activeHlsInstance.attachMedia(videoEl);
+                    activeHlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+                        attemptSafeAutoplay(videoEl);
+                    });
+                } else {
+                    videoEl.src = stream.src;
+                    attemptSafeAutoplay(videoEl);
+                }
+            } else {
+                nativeControls.classList.add('hidden');
+                nativeControls.classList.remove('flex');
+
+                // Iframe protegido com sandbox para evitar redirecionamentos externos e popups indesejados
+                wrapper.innerHTML = `
+                    <div class="w-full h-full max-w-6xl max-h-[84vh] aspect-video rounded-xl overflow-hidden bg-black shadow-2xl border border-white/10">
+                        <iframe 
+                            src="${stream.src}" 
+                            class="w-full h-full border-0" 
+                            sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
+                            allow="autoplay; fullscreen; picture-in-picture; encrypted-media" 
+                            allowfullscreen
+                            referrerpolicy="no-referrer"
+                        ></iframe>
+                    </div>
+                `;
+            }
+
+            const modal = document.getElementById('player-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // Prevenção de bloqueio de autoplay em navegadores modernos
+        function attemptSafeAutoplay(videoEl) {
+            const playPromise = videoEl.play();
+            if (playPromise !== undefined) {
+                playPromise.catch(() => {
+                    // Fallback seguro: inicia mutado e avisa o usuário para ativar o som
+                    videoEl.muted = true;
+                    videoEl.play().catch(() => {});
+                    showToast('Clique no ícone de som do player para ativar o áudio.');
+                });
+            }
+        }
+
+        function skipVideo(seconds) {
+            const videoEl = document.getElementById('internal-html5-video');
+            if (videoEl) {
+                videoEl.currentTime = Math.max(0, Math.min(videoEl.duration || 99999, videoEl.currentTime + seconds));
+            }
+        }
+
+        function changePlaybackSpeed(speed) {
+            const videoEl = document.getElementById('internal-html5-video');
+            if (videoEl) {
+                videoEl.playbackRate = parseFloat(speed) || 1;
+                showToast(`Velocidade: ${speed}x`);
+            }
+        }
+
+        function togglePlayerEpisodesDrawer() {
+            const drawer = document.getElementById('player-episodes-drawer');
+            if (drawer.classList.contains('hidden')) {
+                drawer.classList.remove('hidden');
+                drawer.classList.add('flex');
+            } else {
+                drawer.classList.add('hidden');
+                drawer.classList.remove('flex');
+            }
+        }
+
+        function renderPlayerEpisodesDrawer() {
+            if (!currentPlayingItem || !Array.isArray(currentPlayingItem.episodes)) return;
+            const listEl = document.getElementById('player-episodes-list');
+            listEl.innerHTML = currentPlayingItem.episodes.map((ep, idx) => {
+                const isCurrent = idx === currentEpisodeIndex;
+                return `
+                    <button onclick="openPlayerModal('${currentPlayingItem.id}', ${idx})" class="w-full flex items-center justify-between gap-2.5 p-3 rounded-xl border transition-all text-left ${isCurrent ? 'bg-netflix-red/20 border-netflix-red text-white' : 'bg-black/50 border-white/10 text-gray-300 hover:bg-white/10'}">
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold truncate">${escapeHTML(ep.title)}</p>
+                            <p class="text-[11px] text-gray-400 mt-0.5">Temp. ${ep.season || 1} • ${escapeHTML(ep.duration || 'Episódio ' + (idx + 1))}</p>
+                        </div>
+                        <span class="text-[11px] font-bold px-2 py-1 rounded ${isCurrent ? 'bg-netflix-red text-white' : 'bg-white/10 text-gray-300'} shrink-0">
+                            ${isCurrent ? 'Tocando' : 'Assistir'}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function toggleFullscreenPlayer() {
+            const playerModal = document.getElementById('player-modal');
+            if (!document.fullscreenElement) {
+                if (playerModal.requestFullscreen) {
+                    playerModal.requestFullscreen().catch(() => {});
+                }
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                }
+            }
+        }
+
+        function closePlayerModal() {
+            if (document.fullscreenElement && document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            }
+            if (activeHlsInstance) {
+                activeHlsInstance.destroy();
+                activeHlsInstance = null;
+            }
+            const modal = document.getElementById('player-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('player-wrapper').innerHTML = '';
+            renderCatalog(); // Atualiza barras de progresso de Continuar Assistindo
+        }
+
+        // ==================== AUTENTICAÇÃO E PAINEL ADMINISTRATIVO ====================
+        function openAdminModal() {
+            if (!isAdminAuthenticated) {
+                openAdminAuthModal();
+                return;
+            }
+            renderAdminList();
+            const modal = document.getElementById('admin-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function openAdminAuthModal() {
+            const authModal = document.getElementById('admin-auth-modal');
+            const passInput = document.getElementById('admin-password-input');
+            const errorEl = document.getElementById('admin-auth-error');
+            const eyeIcon = document.getElementById('admin-eye-icon');
+
+            passInput.value = '';
+            passInput.type = 'password';
+            errorEl.classList.add('hidden');
+            if (eyeIcon) eyeIcon.className = 'fa-solid fa-eye text-sm';
+
+            authModal.classList.remove('hidden');
+            authModal.classList.add('flex');
+
+            setTimeout(() => passInput.focus(), 80);
+        }
+
+        function closeAdminAuthModal() {
+            const authModal = document.getElementById('admin-auth-modal');
+            authModal.classList.add('hidden');
+            authModal.classList.remove('flex');
+            document.getElementById('admin-password-input').value = '';
+            document.getElementById('admin-auth-error').classList.add('hidden');
+        }
+
+        function toggleAdminPasswordVisibility() {
+            const passInput = document.getElementById('admin-password-input');
+            const eyeIcon = document.getElementById('admin-eye-icon');
+            if (passInput.type === 'password') {
+                passInput.type = 'text';
+                eyeIcon.className = 'fa-solid fa-eye-slash text-sm';
+            } else {
+                passInput.type = 'password';
+                eyeIcon.className = 'fa-solid fa-eye text-sm';
+            }
+            passInput.focus();
+        }
+
+        function verifyAdminPassword(e) {
+            e.preventDefault();
+            const passInput = document.getElementById('admin-password-input');
+            const errorEl = document.getElementById('admin-auth-error');
+            const cardEl = document.getElementById('admin-auth-card');
+
+            if (passInput.value === ADMIN_PASS) {
+                isAdminAuthenticated = true;
+                closeAdminAuthModal();
+                showToast('Acesso de administrador liberado!');
+                openAdminModal();
+            } else {
+                errorEl.classList.remove('hidden');
+                cardEl.classList.remove('animate-shake');
+                void cardEl.offsetWidth;
+                cardEl.classList.add('animate-shake');
+                passInput.value = '';
+                passInput.focus();
+            }
+        }
+
+        function lockAdminSession() {
+            isAdminAuthenticated = false;
+            closeAdminModal();
+            showToast('Painel administrativo bloqueado com sucesso.');
+        }
+
+        function closeAdminModal() {
+            const modal = document.getElementById('admin-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            resetAdminForm();
+        }
+
+        function renderAdminList() {
+            const listEl = document.getElementById('admin-movie-list');
+            document.getElementById('admin-count').textContent = catalog.length;
+
+            listEl.innerHTML = catalog.map(item => `
+                <div class="flex items-center justify-between gap-3 bg-black/50 p-2.5 rounded-xl border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <img src="${item.image}" alt="" class="w-16 h-10 object-cover rounded bg-black shrink-0" onerror="applyImageFallback(this, '${escapeHTML(item.title).replace(/'/g, "\\'")}', false)">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <p class="text-sm font-semibold text-white truncate">${escapeHTML(item.title)}</p>
+                                ${item.featured ? '<span class="bg-netflix-red text-[9px] font-bold px-1.5 py-0.5 rounded uppercase">Hero</span>' : ''}
+                            </div>
+                            <p class="text-[11px] text-gray-400 truncate">${escapeHTML(item.category)} • ${item.year} • ${item.type === 'series' ? 'Série' : 'Filme'}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="editMovie('${item.id}')" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-blue-600 text-white flex items-center justify-center transition-colors text-xs" title="Editar">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                        <button onclick="deleteMovie('${item.id}')" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-netflix-red text-white flex items-center justify-center transition-colors text-xs" title="Excluir">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function saveMovieForm(e) {
+            e.preventDefault();
+            if (!isAdminAuthenticated) {
+                openAdminAuthModal();
+                return;
+            }
+            const editId = document.getElementById('edit-id').value;
+            const isFeatured = document.getElementById('form-featured').checked;
+
+            const episodeRows = document.querySelectorAll('.episode-input-row');
+            const episodes = [];
+            episodeRows.forEach((row, index) => {
+                const epSeason = parseInt(row.querySelector('.ep-season').value) || 1;
+                const epTitle = row.querySelector('.ep-title').value.trim();
+                const epUrl = row.querySelector('.ep-url').value.trim();
+                if (epTitle && epUrl) {
+                    episodes.push({
+                        season: epSeason,
+                        title: epTitle,
+                        duration: `Ep. ${index + 1}`,
+                        videoUrl: epUrl
+                    });
+                }
+            });
+
+            const imageUrl = document.getElementById('form-image').value.trim();
+            const bannerUrl = document.getElementById('form-banner').value.trim() || imageUrl;
+
+            const movieData = {
+                id: editId || 'item-' + Date.now(),
+                title: document.getElementById('form-title').value.trim(),
+                type: document.getElementById('form-type').value,
+                category: document.getElementById('form-category').value,
+                year: parseInt(document.getElementById('form-year').value) || 2026,
+                age: document.getElementById('form-age').value,
+                duration: document.getElementById('form-duration').value.trim() || '2h 00min',
+                match: '98% relevante',
+                genre: document.getElementById('form-genre').value.trim() || document.getElementById('form-category').value,
+                cast: 'Elenco Principal',
+                featured: isFeatured,
+                image: imageUrl,
+                banner: bannerUrl,
+                videoType: document.getElementById('form-video-type').value,
+                videoUrl: document.getElementById('form-video').value.trim(),
+                episodes: episodes.length > 0 ? episodes : undefined,
+                synopsis: document.getElementById('form-synopsis').value.trim()
+            };
+
+            if (isFeatured) {
+                catalog.forEach(m => m.featured = false);
+            }
+
+            if (editId) {
+                const idx = catalog.findIndex(m => m.id === editId);
+                if (idx !== -1) catalog[idx] = movieData;
+                showToast('Título atualizado com sucesso!');
+            } else {
+                catalog.unshift(movieData);
+                showToast('Novo título adicionado ao catálogo!');
+            }
+
+            saveCatalogToStorage();
+            renderHero();
+            renderCatalog();
+            renderAdminList();
+            resetAdminForm();
+        }
+
+        function addEpisodeInputRow(titleVal = '', urlVal = '', seasonVal = 1) {
+            const container = document.getElementById('form-episodes-container');
+            const row = document.createElement('div');
+            row.className = 'episode-input-row grid grid-cols-12 gap-1.5 items-center';
+            row.innerHTML = `
+                <input type="number" min="1" placeholder="T" title="Temporada" value="${seasonVal}" class="ep-season col-span-2 bg-netflix-black border border-white/15 rounded px-1.5 py-1.5 text-xs text-white text-center focus:border-netflix-red focus:outline-none">
+                <input type="text" placeholder="Ex: Ep. 1 - Piloto" value="${escapeHTML(titleVal)}" class="ep-title col-span-4 bg-netflix-black border border-white/15 rounded px-2 py-1.5 text-xs text-white focus:border-netflix-red focus:outline-none">
+                <input type="url" placeholder="Link MP4 / Drive / YT" value="${escapeHTML(urlVal)}" class="ep-url col-span-5 bg-netflix-black border border-white/15 rounded px-2 py-1.5 text-xs text-white focus:border-netflix-red focus:outline-none">
+                <button type="button" onclick="this.parentElement.remove()" class="col-span-1 text-gray-400 hover:text-netflix-red flex justify-center text-xs">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            `;
+            container.appendChild(row);
+        }
+
+        function editMovie(id) {
+            const item = catalog.find(m => m.id === id);
+            if (!item) return;
+
+            document.getElementById('edit-id').value = item.id;
+            document.getElementById('form-title').value = item.title;
+            document.getElementById('form-type').value = item.type;
+            document.getElementById('form-category').value = item.category;
+            document.getElementById('form-year').value = item.year;
+            document.getElementById('form-age').value = item.age;
+            document.getElementById('form-duration').value = item.duration;
+            document.getElementById('form-genre').value = item.genre || '';
+            document.getElementById('form-image').value = item.image;
+            document.getElementById('form-banner').value = item.banner || '';
+            document.getElementById('form-video-type').value = item.videoType || 'auto';
+            document.getElementById('form-video').value = item.videoUrl;
+            document.getElementById('form-synopsis').value = item.synopsis;
+            document.getElementById('form-featured').checked = !!item.featured;
+
+            const epContainer = document.getElementById('form-episodes-container');
+            epContainer.innerHTML = '';
+            if (Array.isArray(item.episodes)) {
+                item.episodes.forEach(ep => addEpisodeInputRow(ep.title, ep.videoUrl, ep.season || 1));
+            }
+
+            document.getElementById('form-heading').innerHTML = `<i class="fa-solid fa-pen"></i> Editando: ${escapeHTML(item.title)}`;
+        }
+
+        function deleteMovie(id) {
+            if (!isAdminAuthenticated) {
+                openAdminAuthModal();
+                return;
+            }
+            if (catalog.length <= 1) {
+                showToast('O catálogo precisa ter pelo menos 1 título.');
+                return;
+            }
+            catalog = catalog.filter(m => m.id !== id);
+            saveCatalogToStorage();
+            renderHero();
+            renderCatalog();
+            renderAdminList();
+            showToast('Título removido do catálogo.');
+        }
+
+        function resetAdminForm() {
+            document.getElementById('movie-form').reset();
+            document.getElementById('edit-id').value = '';
+            document.getElementById('form-episodes-container').innerHTML = '';
+            document.getElementById('form-heading').innerHTML = `<i class="fa-solid fa-circle-plus"></i> Adicionar Novo Título`;
+        }
+
+        function resetToDefaultCatalog() {
+            localStorage.removeItem(STORAGE_KEY);
+            catalog = [...DEFAULT_CATALOG];
+            renderHero();
+            renderCatalog();
+            if (isAdminAuthenticated) renderAdminList();
+            showToast('Catálogo padrão restaurado!');
+        }
+
+        /**
+         * EXPORTAÇÃO LIMPA PARA GITHUB PAGES:
+         * Usa o template original limpo (sem modais abertos) e injeta o JSON atualizado
+         * em DEFAULT_CATALOG para que qualquer visitante no GitHub Pages veja os novos filmes.
+         */
+        function exportCatalogHTML() {
+            if (!isAdminAuthenticated) {
+                openAdminAuthModal();
+                return;
+            }
+            try {
+                const serializedCatalog = JSON.stringify(catalog, null, 12);
+                const regex = /const DEFAULT_CATALOG = \[[\s\S]*?\];/;
+
+                if (regex.test(CLEAN_HTML_TEMPLATE)) {
+                    const exportedHTML = CLEAN_HTML_TEMPLATE.replace(regex, `const DEFAULT_CATALOG = ${serializedCatalog};`);
+                    const blob = new Blob([exportedHTML], { type: 'text/html;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'index.html';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    showToast('index.html atualizado baixado! Envie para o seu GitHub.');
+                } else {
+                    showToast('Erro ao preparar exportação.');
+                }
+            } catch (err) {
+                showToast('Não foi possível exportar o arquivo.');
+            }
+        }
+
+        function escapeHTML(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // ==================== NOTIFICAÇÃO TOAST ====================
+        let toastTimeout;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = message;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 3400);
+        }
+    </script>
+</body>
+</html>
