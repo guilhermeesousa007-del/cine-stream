@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CINEFLIX - Filmes, Séries e Originais</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Bebas Neue para logo/títulos de impacto -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons via CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- HLS.js para suporte a streams .m3u8 diretamente no player interno -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Bebas Neue', 'sans-serif'],
+                    },
+                    colors: {
+                        netflix: {
+                            black: '#141414',
+                            dark: '#0b0b0b',
+                            card: '#1f1f1f',
+                            red: '#E50914',
+                            redHover: '#f40612',
+                            gray: '#808080',
+                            lightGray: '#e5e5e5'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Estilos base e customizações de scrollbar */
+        body {
+            background-color: #141414;
+            color: #ffffff;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Ocultar barra de rolagem nos carrosséis mantendo a funcionalidade */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Gradientes estilo Netflix */
+        .hero-gradient-bottom {
+            background: linear-gradient(to top, #141414 5%, rgba(20, 20, 20, 0.8) 25%, rgba(20, 20, 20, 0) 100%);
+        }
+        .hero-gradient-left {
+            background: linear-gradient(to right, rgba(20, 20, 20, 0.95) 0%, rgba(20, 20, 20, 0.6) 45%, rgba(20, 20, 20, 0) 100%);
+        }
+
+        /* Efeito de card estilo Netflix */
+        .movie-card {
+            transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94), box-shadow 0.3s ease;
+        }
+        @media (min-width: 768px) {
+            .movie-card:hover {
+                transform: scale(1.08);
+                z-index: 20;
+                box-shadow: 0 14px 28px rgba(0, 0, 0, 0.75);
+            }
+        }
+
+        /* Animações suaves para modais e notificações */
+        @keyframes fadeInScale {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .modal-animate {
+            animation: fadeInScale 0.25s ease-out forwards;
+        }
+
+        /* Animação de tremor para senha incorreta */
+        @keyframes shakeError {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shakeError 0.35s ease-in-out;
+        }
+
+        /* Estilo customizado do player HTML5 interno */
+        video::-webkit-media-controls-panel {
+            background-image: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
+        }
+
+        /* Custom scrollbar para modais */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #141414;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #E50914;
+        }
+    </style>
+</head>
+<body class="bg-netflix-black text-white antialiased selection:bg-netflix-red selection:text-white">
+
+    <!-- ==================== CABEÇALHO FIXO ==================== -->
+    <header id="navbar" class="fixed top-0 left-0 right-0 z-40 transition-colors duration-300 bg-gradient-to-b from-black/90 via-black/60 to-transparent px-4 sm:px-8 lg:px-12 py-3.5">
+        <div class="max-w-[1800px] mx-auto flex items-center justify-between gap-4">
+            
+            <!-- Esquerda: Logo + Links -->
+            <div class="flex items-center gap-6 lg:gap-10">
+                <!-- Logo -->
+                <a href="#" onclick="resetFilter(); return false;" class="flex items-center gap-1.5 group focus:outline-none">
+                    <span class="font-display text-3xl sm:text-4xl tracking-wider text-netflix-red group-hover:text-netflix-redHover transition-colors drop-shadow">
+                        CINEFLIX
+                    </span>
+                </a>
+
+                <!-- Menu Desktop -->
+                <nav class="hidden md:flex items-center gap-6 text-sm font-medium">
+                    <button onclick="setFilter('all')" id="nav-all" class="nav-link text-white font-semibold transition-colors hover:text-gray-300">Início</button>
+                    <button onclick="setFilter('series')" id="nav-series" class="nav-link text-gray-300 transition-colors hover:text-white">Séries</button>
+                    <button onclick="setFilter('movies')" id="nav-movies" class="nav-link text-gray-300 transition-colors hover:text-white">Filmes</button>
+                    <button onclick="setFilter('trending')" id="nav-trending" class="nav-link text-gray-300 transition-colors hover:text-white">Em Alta</button>
+                    <button onclick="setFilter('mylist')" id="nav-mylist" class="nav-link text-gray-300 transition-colors hover:text-white flex items-center gap-1.5">
+                        Minha Lista
+                        <span id="mylist-badge" class="hidden bg-netflix-red text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Direita: Busca, Admin e Perfil -->
+            <div class="flex items-center gap-2 sm:gap-4">
+                <!-- Barra de Busca Expansível -->
+                <div id="search-container" class="relative flex items-center bg-black/60 border border-white/20 rounded-full px-3 py-1.5 transition-all duration-300 w-36 sm:w-56 focus-within:w-48 sm:focus-within:w-72 focus-within:border-white">
+                    <i data-lucide="search" class="w-4 h-4 text-gray-300 shrink-0"></i>
+                    <input 
+                        type="text" 
+                        id="search-input" 
+                        placeholder="Títulos, gêneros..." 
+                        class="bg-transparent border-none text-xs sm:text-sm text-white placeholder-gray-400 focus:outline-none w-full pl-2 pr-5"
+                        oninput="handleSearch(this.value)"
+                    >
+                    <button id="clear-search" onclick="clearSearch()" class="hidden absolute right-2.5 text-gray-400 hover:text-white">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+
+                <!-- Botão Painel Admin (Gerenciar Catálogo) -->
+                <button 
+                    onclick="openAdminModal()" 
+                    title="Gerenciar Catálogo (Adicionar/Editar Filmes)"
+                    class="flex items-center gap-1.5 bg-white/10 hover:bg-netflix-red text-white text-xs font-semibold px-3 py-2 rounded-lg border border-white/15 transition-all"
+                >
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                    <span class="hidden lg:inline">Gerenciar Catálogo</span>
+                </button>
+
+                <!-- Avatar de Perfil -->
+                <div class="relative group cursor-pointer" onclick="openAdminModal()" title="Perfil & Configurações">
+                    <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-md bg-gradient-to-br from-netflix-red to-red-900 flex items-center justify-center font-bold text-sm shadow-md ring-1 ring-white/20">
+                        CF
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Menu Mobile Secundário (Rolável horizontalmente) -->
+        <nav class="flex md:hidden items-center gap-4 overflow-x-auto no-scrollbar pt-3 pb-1 text-xs font-medium border-t border-white/10 mt-2.5">
+            <button onclick="setFilter('all')" class="mobile-nav-link shrink-0 px-3 py-1 rounded-full bg-white text-black font-semibold">Início</button>
+            <button onclick="setFilter('series')" class="mobile-nav-link shrink-0 px-3 py-1 rounded-full bg-white/10 text-gray-200">Séries</button>
+            <button onclick="setFilter('movies')" class="mobile-nav-link shrink-0 px-3 py-1 rounded-full bg-white/10 text-gray-200">Filmes</button>
+            <button onclick="setFilter('trending')" class="mobile-nav-link shrink-0 px-3 py-1 rounded-full bg-white/10 text-gray-200">Em Alta</button>
+            <button onclick="setFilter('mylist')" class="mobile-nav-link shrink-0 px-3 py-1 rounded-full bg-white/10 text-gray-200">Minha Lista</button>
+        </nav>
+    </header>
+
+    <!-- ==================== BANNER PRINCIPAL (HERO) ==================== -->
+    <section id="hero-section" class="relative w-full h-[78vh] sm:h-[85vh] min-h-[520px] max-h-[880px] flex items-end pb-16 sm:pb-24 overflow-hidden">
+        <!-- Imagem de Fundo do Hero -->
+        <img 
+            id="hero-backdrop" 
+            src="" 
+            alt="Destaque Principal" 
+            class="absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-700"
+            onerror="this.src='https://placehold.co/1920x1080/141414/E50914?text=CINEFLIX+ORIGINAL'"
+        >
+        <!-- Camadas de Gradiente -->
+        <div class="absolute inset-0 hero-gradient-left"></div>
+        <div class="absolute inset-0 hero-gradient-bottom"></div>
+
+        <!-- Conteúdo do Destaque -->
+        <div class="relative z-10 max-w-[1800px] w-full mx-auto px-4 sm:px-8 lg:px-12">
+            <div class="max-w-2xl space-y-4">
+                <!-- Selo Original / Destaque -->
+                <div class="flex items-center gap-2">
+                    <span class="bg-netflix-red text-white font-display tracking-widest text-xs sm:text-sm px-2 py-0.5 rounded">
+                        TOP 1 EM HOJE
+                    </span>
+                    <span id="hero-genre-tag" class="text-xs sm:text-sm font-medium text-gray-300 uppercase tracking-wider">
+                        Ficção Científica • Ação
+                    </span>
+                </div>
+
+                <!-- Título -->
+                <h1 id="hero-title" class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight drop-shadow-lg">
+                    Carregando...
+                </h1>
+
+                <!-- Metadados (Relevância, Ano, Classificação, Duração) -->
+                <div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-semibold">
+                    <span id="hero-match" class="text-green-400 font-bold">98% relevante</span>
+                    <span id="hero-year" class="text-gray-200">2026</span>
+                    <span id="hero-age" class="px-1.5 py-0.5 border border-gray-400 rounded text-[11px] text-gray-200">16+</span>
+                    <span id="hero-duration" class="text-gray-300">2h 18min</span>
+                    <span class="px-1.5 py-0.5 bg-white/15 rounded text-[10px] tracking-wider uppercase">4K Ultra HD</span>
+                </div>
+
+                <!-- Sinopse -->
+                <p id="hero-synopsis" class="text-sm sm:text-base text-gray-200 line-clamp-3 leading-relaxed drop-shadow">
+                    ...
+                </p>
+
+                <!-- Botões de Ação -->
+                <div class="flex flex-wrap items-center gap-3 pt-2">
+                    <button 
+                        id="hero-play-btn"
+                        class="flex items-center justify-center gap-2 bg-white hover:bg-white/85 text-black font-bold px-6 sm:px-8 py-2.5 sm:py-3 rounded-lg transition-all transform active:scale-95 shadow-lg text-sm sm:text-base"
+                    >
+                        <i data-lucide="play" class="w-5 h-5 fill-black"></i>
+                        Assistir
+                    </button>
+
+                    <button 
+                        id="hero-info-btn"
+                        class="flex items-center justify-center gap-2 bg-gray-500/50 hover:bg-gray-500/70 backdrop-blur-md text-white font-semibold px-5 sm:px-7 py-2.5 sm:py-3 rounded-lg transition-all transform active:scale-95 text-sm sm:text-base"
+                    >
+                        <i data-lucide="info" class="w-5 h-5"></i>
+                        Mais Informações
+                    </button>
+
+                    <button 
+                        id="hero-list-btn"
+                        class="flex items-center justify-center gap-2 bg-black/50 hover:bg-white/15 border border-white/30 text-white font-medium px-4 py-2.5 sm:py-3 rounded-lg transition-all text-sm sm:text-base"
+                        title="Adicionar à Minha Lista"
+                    >
+                        <i data-lucide="plus" class="w-5 h-5"></i>
+                        <span class="hidden sm:inline">Minha Lista</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== ÁREA PRINCIPAL DO CATÁLOGO ==================== -->
+    <main id="catalog-container" class="relative z-20 -mt-8 sm:-mt-14 pb-20 space-y-8 sm:space-y-10 max-w-[1800px] mx-auto">
+        <!-- Os carrosséis e resultados de busca serão renderizados dinamicamente aqui via JS -->
+    </main>
+
+    <!-- ==================== RODAPÉ ==================== -->
+    <footer class="border-t border-white/10 bg-netflix-dark text-gray-400 text-xs sm:text-sm py-12 px-4 sm:px-8 lg:px-12">
+        <div class="max-w-5xl mx-auto space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <span class="font-display text-2xl tracking-wider text-netflix-red">CINEFLIX</span>
+                <div class="flex items-center gap-4">
+                    <button onclick="openAdminModal()" class="text-gray-300 hover:text-white underline underline-offset-4">
+                        Gerenciar Catálogo (Admin)
+                    </button>
+                    <button onclick="exportCatalogHTML()" class="text-gray-300 hover:text-white underline underline-offset-4">
+                        Baixar index.html Atualizado
+                    </button>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+                <a href="#" onclick="setFilter('all'); return false;" class="hover:underline">Início</a>
+                <a href="#" onclick="setFilter('movies'); return false;" class="hover:underline">Filmes</a>
+                <a href="#" onclick="setFilter('series'); return false;" class="hover:underline">Séries</a>
+                <a href="#" onclick="setFilter('mylist'); return false;" class="hover:underline">Minha Lista</a>
+                <a href="#" onclick="openAdminModal(); return false;" class="hover:underline">Adicionar Títulos</a>
+                <a href="#" onclick="resetToDefaultCatalog(); return false;" class="hover:underline text-red-400/80 hover:text-red-400">Restaurar Catálogo Padrão</a>
+            </div>
+            <p class="text-xs text-gray-500">
+                © 2026 CINEFLIX Streaming. Projeto otimizado para hospedagem estática no GitHub Pages. Reprodução 100% interna sem redirecionamentos.
+            </p>
+        </div>
+    </footer>
+
+    <!-- ==================== MODAL DE DETALHES DO FILME/SÉRIE ==================== -->
+    <div id="detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto">
+        <div class="relative w-full max-w-4xl bg-netflix-card rounded-2xl overflow-hidden shadow-2xl border border-white/10 modal-animate my-auto">
+            <!-- Botão Fechar -->
+            <button onclick="closeDetailModal()" class="absolute top-4 right-4 z-30 w-9 h-9 rounded-full bg-black/70 hover:bg-netflix-red text-white flex items-center justify-center transition-colors">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <!-- Banner Superior do Modal -->
+            <div class="relative h-64 sm:h-96 w-full">
+                <img id="modal-backdrop" src="" alt="" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/1280x720/1f1f1f/E50914?text=CINEFLIX'">
+                <div class="absolute inset-0 bg-gradient-to-t from-netflix-card via-netflix-card/40 to-transparent"></div>
+                
+                <div class="absolute bottom-5 left-5 right-5 sm:left-8 sm:right-8 space-y-3">
+                    <span id="modal-badge" class="inline-block bg-netflix-red text-white text-[11px] font-bold px-2.5 py-0.5 rounded uppercase tracking-wider">
+                        Destaque
+                    </span>
+                    <h2 id="modal-title" class="text-2xl sm:text-4xl font-extrabold text-white drop-shadow">
+                        Título do Filme
+                    </h2>
+                    <div class="flex flex-wrap items-center gap-3 pt-1">
+                        <button id="modal-play-btn" class="flex items-center gap-2 bg-white hover:bg-gray-200 text-black font-bold px-6 py-2.5 rounded-lg transition-all text-sm">
+                            <i data-lucide="play" class="w-4 h-4 fill-black"></i>
+                            Assistir Agora
+                        </button>
+                        <button id="modal-list-btn" class="flex items-center gap-2 bg-white/15 hover:bg-white/25 text-white font-semibold px-4 py-2.5 rounded-lg border border-white/20 transition-all text-sm">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>Minha Lista</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Informações Detalhadas -->
+            <div class="p-5 sm:p-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="md:col-span-2 space-y-4">
+                    <div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-semibold">
+                        <span id="modal-match" class="text-green-400">97% relevante</span>
+                        <span id="modal-year" class="text-gray-300">2026</span>
+                        <span id="modal-age" class="px-1.5 py-0.5 border border-gray-500 rounded text-xs">14+</span>
+                        <span id="modal-duration" class="text-gray-300">2h 10min</span>
+                        <span class="px-1.5 py-0.5 bg-white/10 rounded text-[11px]">HD</span>
+                    </div>
+                    <p id="modal-synopsis" class="text-gray-200 text-sm sm:text-base leading-relaxed">
+                        Sinopse completa aqui.
+                    </p>
+
+                    <!-- Lista de Episódios no Modal de Detalhes (quando for Série) -->
+                    <div id="modal-episodes-section" class="hidden pt-4 border-t border-white/10 space-y-3">
+                        <h3 class="text-sm font-bold uppercase tracking-wider text-white flex items-center gap-2">
+                            <i data-lucide="layers" class="w-4 h-4 text-netflix-red"></i>
+                            Episódios Disponíveis
+                        </h3>
+                        <div id="modal-episodes-list" class="space-y-2">
+                            <!-- Gerado via JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-3 text-xs sm:text-sm border-t md:border-t-0 md:border-l border-white/10 pt-4 md:pt-0 md:pl-6">
+                    <div>
+                        <span class="text-gray-400">Gênero:</span>
+                        <span id="modal-genre" class="text-gray-200 ml-1">Ação, Aventura</span>
+                    </div>
+                    <div>
+                        <span class="text-gray-400">Categoria:</span>
+                        <span id="modal-category" class="text-gray-200 ml-1">Em Alta Hoje</span>
+                    </div>
+                    <div>
+                        <span class="text-gray-400">Elenco:</span>
+                        <span id="modal-cast" class="text-gray-200 ml-1">Elenco Estrelado</span>
+                    </div>
+                    <div>
+                        <span class="text-gray-400">Idioma:</span>
+                        <span class="text-gray-200 ml-1">Português (Dublado / Legendado)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL PLAYER DE VÍDEO 100% INTERNO ==================== -->
+    <div id="player-modal" class="fixed inset-0 z-50 hidden flex-col bg-black select-none">
+        <!-- Barra Superior do Player Interno -->
+        <div class="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-8 py-3.5 bg-gradient-to-b from-black via-black/90 to-transparent z-20 border-b border-white/10">
+            <div class="flex items-center gap-3 min-w-0">
+                <button onclick="closePlayerModal()" class="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/10 hover:bg-netflix-red text-white text-xs sm:text-sm font-semibold transition-colors shrink-0">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    <span>Voltar para o Cineflix</span>
+                </button>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span class="inline-block w-2 h-2 rounded-full bg-netflix-red animate-pulse"></span>
+                        <p id="player-subtitle" class="text-[11px] text-gray-400 uppercase tracking-wider truncate">Player Interno Cineflix</p>
+                    </div>
+                    <h3 id="player-title" class="text-sm sm:text-lg font-bold text-white truncate">Título do Vídeo</h3>
+                </div>
+            </div>
+
+            <!-- Controles Extras do Player (Velocidade, Episódios, Tela Cheia) -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Seletor de Velocidade (para vídeos HTML5 nativos) -->
+                <div id="player-speed-control" class="hidden items-center gap-1.5 bg-white/10 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs">
+                    <i data-lucide="gauge" class="w-3.5 h-3.5 text-gray-300"></i>
+                    <select id="playback-speed" onchange="changePlaybackSpeed(this.value)" class="bg-transparent text-white font-semibold focus:outline-none cursor-pointer">
+                        <option value="0.75" class="bg-netflix-black">0.75x</option>
+                        <option value="1" selected class="bg-netflix-black">1.0x</option>
+                        <option value="1.25" class="bg-netflix-black">1.25x</option>
+                        <option value="1.5" class="bg-netflix-black">1.5x</option>
+                        <option value="2" class="bg-netflix-black">2.0x</option>
+                    </select>
+                </div>
+
+                <!-- Botão Gaveta de Episódios (visível apenas em Séries) -->
+                <button id="player-episodes-toggle" onclick="togglePlayerEpisodesDrawer()" class="hidden items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold px-3 py-2 rounded-lg transition-colors">
+                    <i data-lucide="list-video" class="w-4 h-4 text-netflix-red"></i>
+                    <span>Episódios</span>
+                </button>
+
+                <!-- Botão Tela Cheia Nativa -->
+                <button onclick="toggleFullscreenPlayer()" class="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold px-3 py-2 rounded-lg transition-colors" title="Tela Cheia">
+                    <i data-lucide="maximize" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Tela Cheia</span>
+                </button>
+
+                <button onclick="closePlayerModal()" class="p-2 rounded-lg bg-white/10 hover:bg-netflix-red text-white transition-colors" title="Fechar Player">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Área Central do Vídeo + Gaveta Lateral de Episódios -->
+        <div class="relative flex-1 flex overflow-hidden bg-black">
+            <!-- Container do Vídeo (MP4, HLS .m3u8, Google Drive, YouTube ou Embed Iframe) -->
+            <div id="player-wrapper" class="flex-1 flex items-center justify-center w-full h-full bg-black p-2 sm:p-4">
+                <!-- Injetado dinamicamente via JS -->
+            </div>
+
+            <!-- Gaveta Lateral de Episódios dentro do Player -->
+            <aside id="player-episodes-drawer" class="hidden w-full sm:w-80 md:w-96 bg-netflix-card/95 backdrop-blur-md border-l border-white/15 p-4 overflow-y-auto z-30 flex-col space-y-3">
+                <div class="flex items-center justify-between pb-2 border-b border-white/10">
+                    <h4 class="font-bold text-sm text-white flex items-center gap-2">
+                        <i data-lucide="layers" class="w-4 h-4 text-netflix-red"></i>
+                        Lista de Episódios
+                    </h4>
+                    <button onclick="togglePlayerEpisodesDrawer()" class="p-1 rounded hover:bg-white/10 text-gray-400 hover:text-white">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div id="player-episodes-list" class="space-y-2">
+                    <!-- Episódios injetados via JS -->
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL DE AUTENTICAÇÃO DO ADMINISTRADOR ==================== -->
+    <div id="admin-auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
+        <div id="admin-auth-card" class="relative w-full max-w-md bg-netflix-card rounded-2xl border border-white/15 shadow-2xl p-6 sm:p-8 modal-animate">
+            <button onclick="closeAdminAuthModal()" class="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-netflix-red text-white transition-colors" title="Cancelar">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+
+            <div class="flex flex-col items-center text-center space-y-3 mb-6">
+                <div class="w-12 h-12 rounded-xl bg-netflix-red/20 border border-netflix-red/40 flex items-center justify-center text-netflix-red">
+                    <i data-lucide="lock" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h2 class="text-xl font-bold text-white">Área Restrita — Administrador</h2>
+                    <p class="text-xs text-gray-400 mt-1">Digite a senha de acesso para gerenciar o catálogo do Cineflix.</p>
+                </div>
+            </div>
+
+            <form onsubmit="verifyAdminPassword(event)" class="space-y-4">
+                <div>
+                    <label for="admin-password-input" class="block text-xs font-medium text-gray-300 mb-1.5">Senha do Administrador</label>
+                    <div class="relative flex items-center">
+                        <input 
+                            type="password" 
+                            id="admin-password-input" 
+                            required
+                            autocomplete="current-password"
+                            placeholder="••••••••" 
+                            class="w-full bg-netflix-black border border-white/20 rounded-xl pl-4 pr-11 py-3 text-sm text-white placeholder-gray-500 focus:border-netflix-red focus:outline-none tracking-widest"
+                        >
+                        <button 
+                            type="button" 
+                            onclick="toggleAdminPasswordVisibility()" 
+                            class="absolute right-3 p-1 text-gray-400 hover:text-white transition-colors"
+                            title="Mostrar ou ocultar senha"
+                        >
+                            <i id="admin-eye-icon" data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <p id="admin-auth-error" class="hidden text-xs text-netflix-red font-semibold mt-2 flex items-center gap-1.5">
+                        <i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i>
+                        <span>Senha incorreta. Acesso negado.</span>
+                    </p>
+                </div>
+
+                <div class="flex gap-2.5 pt-1">
+                    <button type="submit" class="flex-1 bg-netflix-red hover:bg-netflix-redHover text-white font-bold py-2.5 rounded-xl text-sm transition-colors flex items-center justify-center gap-2 shadow-lg">
+                        <i data-lucide="unlock" class="w-4 h-4"></i>
+                        <span>Acessar Painel</span>
+                    </button>
+                    <button type="button" onclick="closeAdminAuthModal()" class="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-gray-200 font-medium rounded-xl text-sm transition-colors">
+                        Cancelar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL PAINEL ADMINISTRATIVO (GIT PAGES READY) ==================== -->
+    <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-6 overflow-y-auto">
+        <div class="relative w-full max-w-5xl bg-netflix-card rounded-2xl border border-white/15 shadow-2xl overflow-hidden modal-animate my-auto">
+            <!-- Header Admin -->
+            <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-4 bg-black/60 border-b border-white/10">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-netflix-red flex items-center justify-center">
+                        <i data-lucide="film" class="w-4 h-4 text-white"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white">Gerenciar Catálogo Cineflix</h2>
+                        <p class="text-[11px] text-gray-400">Sessão autenticada • Adicione, edite ou exporte o site para o GitHub</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="lockAdminSession()" class="flex items-center gap-1.5 bg-white/10 hover:bg-amber-600/80 text-gray-200 hover:text-white text-xs font-semibold px-3 py-2 rounded-lg border border-white/15 transition-colors" title="Encerrar sessão de administrador">
+                        <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                        <span>Sair / Bloquear Painel</span>
+                    </button>
+                    <button onclick="closeAdminModal()" class="p-2 rounded-full bg-white/10 hover:bg-netflix-red text-white transition-colors" title="Fechar janela">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Corpo do Painel Administrativo -->
+            <div class="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 max-h-[82vh] overflow-y-auto">
+                <!-- Formulário de Cadastro/Edição (5 colunas) -->
+                <form id="movie-form" onsubmit="saveMovieForm(event)" class="lg:col-span-5 space-y-3 bg-black/40 p-4 rounded-xl border border-white/10">
+                    <h3 id="form-heading" class="text-sm font-bold uppercase tracking-wider text-netflix-red flex items-center gap-1.5">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i> Adicionar Novo Título
+                    </h3>
+                    <input type="hidden" id="edit-id" value="">
+
+                    <div>
+                        <label class="block text-xs text-gray-300 mb-1">Título do Filme ou Série *</label>
+                        <input type="text" id="form-title" required placeholder="Ex: Interestelar 2" class="w-full bg-netflix-black border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs text-gray-300 mb-1">Tipo *</label>
+                            <select id="form-type" class="w-full bg-netflix-black border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                                <option value="movie">Filme</option>
+                                <option value="series">Série</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-300 mb-1">Categoria *</label>
+                            <select id="form-category" class="w-full bg-netflix-black border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                                <option value="Em Alta Hoje">Em Alta Hoje</option>
+                                <option value="Lançamentos 2026">Lançamentos 2026</option>
+                                <option value="Ação e Adrenalina">Ação e Adrenalina</option>
+                                <option value="Séries Imperdíveis">Séries Imperdíveis</option>
+                                <option value="Comédia & Animação">Comédia & Animação</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-xs text-gray-300 mb-1">Ano</label>
+                            <input type="number" id="form-year" value="2026" class="w-full bg-netflix-black border border-white/15 rounded-lg px-2.5 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-300 mb-1">Classificação</label>
+                            <select id="form-age" class="w-full bg-netflix-black border border-white/15 rounded-lg px-2 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                                <option value="L">L</option>
+                                <option value="10+">10+</option>
+                                <option value="12+">12+</option>
+                                <option value="14+" selected>14+</option>
+                                <option value="16+">16+</option>
+                                <option value="18+">18+</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-300 mb-1">Duração</label>
+                            <input type="text" id="form-duration" placeholder="2h 15min" class="w-full bg-netflix-black border border-white/15 rounded-lg px-2.5 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-gray-300 mb-1">Gêneros</label>
+                        <input type="text" id="form-genre" placeholder="Ação, Ficção Científica, Drama" class="w-full bg-netflix-black border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-gray-300 mb-1">URL da Capa / Banner (Imagem) *</label>
+                        <input type="url" id="form-image" required placeholder="https://..." class="w-full bg-netflix-black border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-gray-300 mb-1">Link do Vídeo (MP4, M3U8, Drive, YouTube ou Embed) *</label>
+                        <input type="url" id="form-video" required placeholder="https://.../filme.mp4 ou Google Drive / YouTube" class="w-full bg-netflix-black border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:border-netflix-red focus:outline-none">
+                        <p class="text-[11px] text-gray-400 mt-1">Reproduzido 100% dentro do Cineflix (suporta .mp4, .webm, .m3u8, Google Drive, YouTube e iframes).</p>
+                    </div>
+
+                    <!-- Campo opcional de Episódios (para Séries) -->
+                    <div id="form-episodes-box" class="space-y-2 bg-white/5 p-3 rounded-lg border border-white/10">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-semibold text-gray-200">Episódios Extras (Opcional para Séries)</label>
+                            <button type="button" onclick="addEpisodeInputRow()" class="text-[11px] bg-netflix-red hover:bg-netflix-redHover text-white px-2 py-0.5 rounded font-semibold">
+                                + Episódio
+                            </button>
+                        </div>
+                        <div id="form-episodes-container" class="space-y-2">
+                            <!-- Linhas de episódios dinâmicas -->
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-gray-300 mb-1">Sinopse *</label>
+                        <textarea id="form-synopsis" rows="3" required placeholder="Descreva a história do filme ou série..." class="w-full bg-netflix-black border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:border-netflix-red focus:outline-none"></textarea>
+                    </div>
+
+                    <div class="flex items-center gap-2 pt-1">
+                        <input type="checkbox" id="form-featured" class="w-4 h-4 accent-netflix-red rounded">
+                        <label for="form-featured" class="text-xs text-gray-200">Definir como Destaque Principal (Banner Topo)</label>
+                    </div>
+
+                    <div class="flex gap-2 pt-2">
+                        <button type="submit" class="flex-1 bg-netflix-red hover:bg-netflix-redHover text-white font-bold py-2.5 rounded-lg text-sm transition-colors">
+                            Salvar Título
+                        </button>
+                        <button type="button" onclick="resetAdminForm()" class="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-lg text-sm">
+                            Limpar
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Lista de Títulos & Exportação GitHub Pages (7 colunas) -->
+                <div class="lg:col-span-7 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-sm font-bold uppercase tracking-wider text-gray-300">
+                                Catálogo Atual (<span id="admin-count">0</span> títulos)
+                            </h3>
+                            <button onclick="exportCatalogHTML()" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow transition-all">
+                                <i data-lucide="download" class="w-4 h-4"></i>
+                                Baixar index.html p/ GitHub
+                            </button>
+                        </div>
+                        <p class="text-xs text-gray-400 bg-white/5 p-2.5 rounded-lg border border-white/10">
+                            💡 <strong>Dica GitHub Pages:</strong> Suas alterações ficam salvas neste navegador. Para tornar permanente para todos os visitantes no GitHub, clique em <strong>"Baixar index.html p/ GitHub"</strong> e substitua o arquivo no seu repositório!
+                        </p>
+
+                        <!-- Lista rolável -->
+                        <div id="admin-movie-list" class="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+                            <!-- Itens gerados via JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== NOTIFICAÇÃO TOAST ==================== -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-netflix-card border border-white/20 text-white px-4 py-3 rounded-xl shadow-2xl text-sm font-medium">
+        <span class="w-2 h-2 rounded-full bg-netflix-red"></span>
+        <span id="toast-message">Ação realizada!</span>
+    </div>
+
+    <!-- ==================== LÓGICA JAVASCRIPT ==================== -->
+    <script>
+        /**
+         * CATÁLOGO PADRÃO EMBUTIDO
+         * Todos os títulos abaixo usam vídeos MP4 reais em HD (Blender Foundation / Google Cloud Storage)
+         * para reprodução instantânea 100% interna dentro do próprio site Cineflix!
+         */
+        const DEFAULT_CATALOG = [
+            {
+                id: 'item-1',
+                title: 'Lágrimas de Aço (Tears of Steel)',
+                type: 'movie',
+                category: 'Em Alta Hoje',
+                year: 2026,
+                age: '14+',
+                duration: '12min • Full HD',
+                match: '99% relevante',
+                genre: 'Ficção Científica, Ação, Cyberpunk',
+                cast: 'Derek de Lint, Sergio Hasselbaink, Rogier Schippers',
+                featured: true,
+                image: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=1600&q=80',
+                videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
+                synopsis: 'Em uma Amsterdã futurista dominada por robôs gigantes, um grupo de cientistas e guerreiros se reúne em um antigo laboratório para reviver uma memória crucial e salvar a humanidade.'
+            },
+            {
+                id: 'item-2',
+                title: 'Sintel: A Busca pelo Dragão',
+                type: 'movie',
+                category: 'Em Alta Hoje',
+                year: 2026,
+                age: '12+',
+                duration: '15min • Full HD',
+                match: '98% relevante',
+                genre: 'Fantasia Épica, Aventura, Animação',
+                cast: 'Halina Reijn, Thom Hoffman',
+                featured: false,
+                image: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80',
+                videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4',
+                synopsis: 'Uma jovem guerreira solitária atravessa montanhas congeladas e templos antigos em uma jornada emocionante para resgatar seu pequeno dragão de estimação, Scales.'
+            },
+            {
+                id: 'item-3',
+                title: 'Big Buck Bunny: A Vingança na Floresta',
+                type: 'movie',
+                category: 'Comédia & Animação',
+                year: 2026,
+                age: 'L',
+                duration: '10min • Full HD',
+                match: '97% relevante',
+                genre: 'Animação, Comédia, Família',
+                cast: 'Produção Blender Institute',
+                featured: false,
+                image: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1200&q=80',
+                videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+                synopsis: 'Um coelho gigante de coração mole decide dar uma lição inesquecível em três roedores travessos que atormentam os pequenos animais da floresta.'
+            },
+            {
+                id: 'item-4',
+                title: 'Sonhos de Elefante (Elephants Dream)',
+                type: 'series',
+                category: 'Séries Imperdíveis',
+                year: 2026,
+                age: '12+',
+                duration: '1 Temporada (3 Episódios)',
+                match: '96% relevante',
+                genre: 'Ficção Científica, Mistério, Surreal',
+                cast: 'Tygo Gernandt, Cas Jansen',
+                featured: false,
+                image: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=80',
+                videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
+                episodes: [
+                    {
+                        title: 'Ep. 1 - A Máquina Infinita',
+                        duration: '11min',
+                        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4'
+                    },
+                    {
+                        title: 'Ep. 2 - Engrenagens do Tempo',
+                        duration: '12min',
+                        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4'
+                    },
+                    {
+                        title: 'Ep. 3 - O Despertar',
+                        duration: '15min',
+                        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4'
+                    }
+                ],
+                synopsis: 'Dois viajantes exploram uma colossal e enigmática máquina mecânica que parece reagir aos seus próprios pensamentos e medos.'
+            },
+            {
+                id: 'item-5',
+                title: 'Velocidade Máxima: Pista Extrema',
+                type: 'movie',
+                category: 'Ação e Adrenalina',
+                year: 2025,
+                age: '14+',
+                duration: '1h 58min',
+                match: '95% relevante',
+                genre: 'Ação, Corrida, Automóveis',
+                cast: 'Kenji Takahashi, Rafael Silva, Chloe Bennett',
+                featured: false,
+                image: 'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?auto=format&fit=crop&w=1200&q=80',
+                videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+                synopsis: 'Testes extremos de velocidade e adrenalina nas pistas mais desafiadoras do mundo, onde cada milésimo de segundo define o campeão.'
+            },
+            {
+                id: 'item-6',
+                title: 'Fuga Impossível',
+                type: 'movie',
+                category: 'Ação e Adrenalina',
+                year: 2026,
+                age: '16+',
+                duration: '2h 08min',
+                match: '94% relevante',
+                genre: 'Ação, Suspense, Thriller',
+                cast: 'Mateus Solano, Viktor Krum, Sarah Jenkins',
+                featured: false,
+                image: 'https://images.unsplash.com/photo-1509347528160-9a9e33742cdb?auto=format&fit=crop&w=1200&q=80',
+                videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
+                synopsis: 'Quando todas as saídas parecem bloqueadas, uma equipe de especialistas precisa improvisar uma rota de fuga em tempo recorde.'
+            },
+            {
+                id: 'item-7',
+                title: 'Crônicas da Estrada',
+                type: 'series',
+                category: 'Lançamentos 2026',
+                year: 2026,
+                age: '14+',
+                duration: '1 Temporada (2 Episódios)',
+                match: '97% relevante',
+                genre: 'Aventura, Viagem, Drama',
+                cast: 'Camila Queiroz, Rodrigo Santoro',
+                featured: false,
+                image: 'https://images.unsplash.com/photo-1478720568477-152d9b164e26?auto=format&fit=crop&w=1200&q=80',
+                videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4',
+                episodes: [
+                    {
+                        title: 'Ep. 1 - Rumo ao Horizonte',
+                        duration: '15min',
+                        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4'
+                    },
+                    {
+                        title: 'Ep. 2 - Tempestade no Deserto',
+                        duration: '14min',
+                        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4'
+                    }
+                ],
+                synopsis: 'Uma jornada inesquecível pelas estradas mais icônicas do continente, revelando histórias ocultas e paisagens de tirar o fôlego.'
+            },
+            {
+                id: 'item-8',
+                title: 'A Grande Corrida Subaru',
+                type: 'movie',
+                category: 'Lançamentos 2026',
+                year: 2026,
+                age: '10+',
+                duration: '1h 45min',
+                match: '93% relevante',
+                genre: 'Esporte, Aventura, Ação',
+                cast: 'Arthur Pendelton, Elena Rostova',
+                featured: false,
+                image: 'https://images.unsplash.com/photo-1514539079130-25950c84af65?auto=format&fit=crop&w=1200&q=80',
+                videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/SubaruOutbackOnStreetAndDirt.mp4',
+                synopsis: 'Do asfalto urbano às trilhas mais selvagens, pilotos encaram condições climáticas extremas em busca do troféu mundial.'
+            }
+        ];
+
+        // ==================== ESTADO DA APLICAÇÃO ====================
+        const STORAGE_KEY = 'cineflix_catalog_v2';
+        const MYLIST_KEY = 'cineflix_mylist_v2';
+        const ADMIN_PASS = '84507062';
+
+        let catalog = [];
+        let myList = [];
+        let currentFilter = 'all'; // 'all', 'movies', 'series', 'trending', 'mylist'
+        let searchQuery = '';
+        let activeHlsInstance = null;
+        let currentPlayingItem = null;
+        let currentEpisodeIndex = 0;
+        let isAdminAuthenticated = false;
+
+        // ==================== INICIALIZAÇÃO ====================
+        window.addEventListener('DOMContentLoaded', () => {
+// ... existing code ... -->
+            // Fechar modais com tecla ESC
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeDetailModal();
+                    closePlayerModal();
+                    closeAdminAuthModal();
+                    closeAdminModal();
+                }
+            });
+        });
+
+        function loadState() {
+// ... existing code ... -->
+            // Limpa o vídeo/iframe para parar som e download imediatamente
+            document.getElementById('player-wrapper').innerHTML = '';
+        }
+
+        // ==================== AUTENTICAÇÃO E PAINEL ADMINISTRATIVO ====================
+        function openAdminModal() {
+            if (!isAdminAuthenticated) {
+                openAdminAuthModal();
+                return;
+            }
+            renderAdminList();
+            const modal = document.getElementById('admin-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function openAdminAuthModal() {
+            const authModal = document.getElementById('admin-auth-modal');
+            const passInput = document.getElementById('admin-password-input');
+            const errorEl = document.getElementById('admin-auth-error');
+            const eyeIcon = document.getElementById('admin-eye-icon');
+
+            passInput.value = '';
+            passInput.type = 'password';
+            errorEl.classList.add('hidden');
+            if (eyeIcon) eyeIcon.setAttribute('data-lucide', 'eye');
+
+            authModal.classList.remove('hidden');
+            authModal.classList.add('flex');
+            lucide.createIcons();
+
+            setTimeout(() => passInput.focus(), 80);
+        }
+
+        function closeAdminAuthModal() {
+            const authModal = document.getElementById('admin-auth-modal');
+            authModal.classList.add('hidden');
+            authModal.classList.remove('flex');
+            document.getElementById('admin-password-input').value = '';
+            document.getElementById('admin-auth-error').classList.add('hidden');
+        }
+
+        function toggleAdminPasswordVisibility() {
+            const passInput = document.getElementById('admin-password-input');
+            const eyeIcon = document.getElementById('admin-eye-icon');
+            if (passInput.type === 'password') {
+                passInput.type = 'text';
+                eyeIcon.setAttribute('data-lucide', 'eye-off');
+            } else {
+                passInput.type = 'password';
+                eyeIcon.setAttribute('data-lucide', 'eye');
+            }
+            lucide.createIcons();
+            passInput.focus();
+        }
+
+        function verifyAdminPassword(e) {
+            e.preventDefault();
+            const passInput = document.getElementById('admin-password-input');
+            const errorEl = document.getElementById('admin-auth-error');
+            const cardEl = document.getElementById('admin-auth-card');
+
+            if (passInput.value === ADMIN_PASS) {
+                isAdminAuthenticated = true;
+                closeAdminAuthModal();
+                showToast('Acesso de administrador liberado!');
+                openAdminModal();
+            } else {
+                errorEl.classList.remove('hidden');
+                cardEl.classList.remove('animate-shake');
+                void cardEl.offsetWidth; // Reinicia a animação de tremor
+                cardEl.classList.add('animate-shake');
+                passInput.value = '';
+                passInput.focus();
+            }
+        }
+
+        function lockAdminSession() {
+            isAdminAuthenticated = false;
+            closeAdminModal();
+            showToast('Painel administrativo bloqueado com sucesso.');
+        }
+
+        function closeAdminModal() {
+            const modal = document.getElementById('admin-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            resetAdminForm();
+        }
+
+        function renderAdminList() {
+            const listEl = document.getElementById('admin-movie-list');
+            document.getElementById('admin-count').textContent = catalog.length;
+
+            listEl.innerHTML = catalog.map(item => `
+                <div class="flex items-center justify-between gap-3 bg-black/50 p-2.5 rounded-xl border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <img src="${item.image}" alt="" class="w-16 h-10 object-cover rounded bg-black shrink-0" onerror="this.src='https://placehold.co/160x100/141414/E50914?text=Capa'">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <p class="text-sm font-semibold text-white truncate">${item.title}</p>
+                                ${item.featured ? '<span class="bg-netflix-red text-[9px] font-bold px-1.5 py-0.5 rounded uppercase">Hero</span>' : ''}
+                            </div>
+                            <p class="text-[11px] text-gray-400 truncate">${item.category} • ${item.year} • ${item.type === 'series' ? 'Série' : 'Filme'}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="editMovie('${item.id}')" class="p-2 rounded-lg bg-white/10 hover:bg-blue-600 text-white transition-colors" title="Editar">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button onclick="deleteMovie('${item.id}')" class="p-2 rounded-lg bg-white/10 hover:bg-netflix-red text-white transition-colors" title="Excluir">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function saveMovieForm(e) {
+            e.preventDefault();
+            if (!isAdminAuthenticated) {
+                openAdminAuthModal();
+                return;
+            }
+            const editId = document.getElementById('edit-id').value;
+            const isFeatured = document.getElementById('form-featured').checked;
+
+            // Coletar episódios extras se houver
+            const episodeRows = document.querySelectorAll('.episode-input-row');
+            const episodes = [];
+            episodeRows.forEach((row, index) => {
+                const epTitle = row.querySelector('.ep-title').value.trim();
+                const epUrl = row.querySelector('.ep-url').value.trim();
+                if (epTitle && epUrl) {
+                    episodes.push({
+                        title: epTitle,
+                        duration: `Ep. ${index + 1}`,
+                        videoUrl: epUrl
+                    });
+                }
+            });
+
+            const movieData = {
+                id: editId || 'item-' + Date.now(),
+                title: document.getElementById('form-title').value.trim(),
+                type: document.getElementById('form-type').value,
+                category: document.getElementById('form-category').value,
+                year: parseInt(document.getElementById('form-year').value) || 2026,
+                age: document.getElementById('form-age').value,
+                duration: document.getElementById('form-duration').value.trim() || '2h 00min',
+                match: '98% relevante',
+                genre: document.getElementById('form-genre').value.trim() || 'Ação, Drama',
+                cast: 'Elenco Principal',
+                featured: isFeatured,
+                image: document.getElementById('form-image').value.trim(),
+                videoUrl: document.getElementById('form-video').value.trim(),
+                episodes: episodes.length > 0 ? episodes : undefined,
+                synopsis: document.getElementById('form-synopsis').value.trim()
+            };
+
+            // Se marcado como destaque principal, desmarca os outros
+            if (isFeatured) {
+                catalog.forEach(m => m.featured = false);
+            }
+
+            if (editId) {
+                const idx = catalog.findIndex(m => m.id === editId);
+                if (idx !== -1) catalog[idx] = movieData;
+                showToast('Título atualizado com sucesso!');
+            } else {
+                catalog.unshift(movieData);
+                showToast('Novo título adicionado ao catálogo!');
+            }
+
+            saveCatalogToStorage();
+            renderHero();
+            renderCatalog();
+            renderAdminList();
+            resetAdminForm();
+        }
+
+        function addEpisodeInputRow(titleVal = '', urlVal = '') {
+            const container = document.getElementById('form-episodes-container');
+            const row = document.createElement('div');
+            row.className = 'episode-input-row grid grid-cols-12 gap-1.5 items-center';
+            row.innerHTML = `
+                <input type="text" placeholder="Ex: Ep. 1 - Piloto" value="${titleVal}" class="ep-title col-span-5 bg-netflix-black border border-white/15 rounded px-2 py-1.5 text-xs text-white focus:border-netflix-red focus:outline-none">
+                <input type="url" placeholder="Link MP4 / Drive / YT" value="${urlVal}" class="ep-url col-span-6 bg-netflix-black border border-white/15 rounded px-2 py-1.5 text-xs text-white focus:border-netflix-red focus:outline-none">
+                <button type="button" onclick="this.parentElement.remove()" class="col-span-1 text-gray-400 hover:text-netflix-red flex justify-center">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+            `;
+            container.appendChild(row);
+            lucide.createIcons();
+        }
+
+        function editMovie(id) {
+            const item = catalog.find(m => m.id === id);
+            if (!item) return;
+
+            document.getElementById('edit-id').value = item.id;
+            document.getElementById('form-title').value = item.title;
+            document.getElementById('form-type').value = item.type;
+            document.getElementById('form-category').value = item.category;
+            document.getElementById('form-year').value = item.year;
+            document.getElementById('form-age').value = item.age;
+            document.getElementById('form-duration').value = item.duration;
+            document.getElementById('form-genre').value = item.genre;
+            document.getElementById('form-image').value = item.image;
+            document.getElementById('form-video').value = item.videoUrl;
+            document.getElementById('form-synopsis').value = item.synopsis;
+            document.getElementById('form-featured').checked = !!item.featured;
+
+            const epContainer = document.getElementById('form-episodes-container');
+            epContainer.innerHTML = '';
+            if (Array.isArray(item.episodes)) {
+                item.episodes.forEach(ep => addEpisodeInputRow(ep.title, ep.videoUrl));
+            }
+
+            document.getElementById('form-heading').innerHTML = `<i data-lucide="pencil" class="w-4 h-4"></i> Editando: ${item.title}`;
+            lucide.createIcons();
+        }
+
+        function deleteMovie(id) {
+            if (!isAdminAuthenticated) {
+                openAdminAuthModal();
+                return;
+            }
+            if (catalog.length <= 1) {
+                showToast('O catálogo precisa ter pelo menos 1 título.');
+                return;
+            }
+            catalog = catalog.filter(m => m.id !== id);
+            saveCatalogToStorage();
+            renderHero();
+            renderCatalog();
+            renderAdminList();
+            showToast('Título removido do catálogo.');
+        }
+
+        function resetAdminForm() {
+            document.getElementById('movie-form').reset();
+            document.getElementById('edit-id').value = '';
+            document.getElementById('form-episodes-container').innerHTML = '';
+            document.getElementById('form-heading').innerHTML = `<i data-lucide="plus-circle" class="w-4 h-4"></i> Adicionar Novo Título`;
+            lucide.createIcons();
+        }
+
+        function resetToDefaultCatalog() {
+            localStorage.removeItem(STORAGE_KEY);
+            catalog = [...DEFAULT_CATALOG];
+            renderHero();
+            renderCatalog();
+            showToast('Catálogo original restaurado!');
+        }
+
+        /**
+         * EXPORTAÇÃO PARA GITHUB PAGES:
+         * Gera e baixa um novo arquivo `index.html` com o catálogo atual embutido
+         * diretamente na constante `DEFAULT_CATALOG`, pronto para subir no GitHub.
+         */
+        function exportCatalogHTML() {
+            try {
+                let currentHTML = document.documentElement.outerHTML;
+                const serializedCatalog = JSON.stringify(catalog, null, 12);
+                const regex = /const DEFAULT_CATALOG = \[[\s\S]*?\];/;
+
+                if (regex.test(currentHTML)) {
+                    currentHTML = '<!DOCTYPE html>\n' + currentHTML.replace(regex, `const DEFAULT_CATALOG = ${serializedCatalog};`);
+                    const blob = new Blob([currentHTML], { type: 'text/html;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'index.html';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    showToast('Arquivo index.html exportado! Suba no seu GitHub Pages.');
+                } else {
+                    showToast('Erro ao preparar exportação.');
+                }
+            } catch (err) {
+                showToast('Não foi possível exportar o arquivo.');
+            }
+        }
+
+        // ==================== NOTIFICAÇÃO TOAST ====================
+        let toastTimeout;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = message;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 3200);
+        }
+    </script>
+</body>
+</html>
